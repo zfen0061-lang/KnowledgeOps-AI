@@ -128,7 +128,7 @@ class UserManagement(BasePage):
             usn = flowsettings.KH_FEATURE_USER_MANAGEMENT_ADMIN
             pwd = flowsettings.KH_FEATURE_USER_MANAGEMENT_PASSWORD
 
-            is_created = create_user(usn, pwd)
+            is_created = bool(pwd) and create_user(usn, pwd)
             if is_created:
                 gr.Info(f'User "{usn}" created successfully')
 

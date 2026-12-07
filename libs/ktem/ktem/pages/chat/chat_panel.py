@@ -6,13 +6,12 @@ KH_DEMO_MODE = getattr(flowsettings, "KH_DEMO_MODE", False)
 
 if not KH_DEMO_MODE:
     PLACEHOLDER_TEXT = (
-        "This is the beginning of a new conversation.\n"
-        "Start by uploading a file or a web URL. "
-        "Visit Files tab for more options (e.g: GraphRAG)."
+        "选择已入库的文档，然后用中文提问。英文财报也可以直接问。"
+        "可在文档管理中上传 PDF、DOCX、Markdown 或纯文本文件。"
     )
 else:
     PLACEHOLDER_TEXT = (
-        "Welcome to Kotaemon Demo. "
+        "Welcome to KnowledgeOps AI. "
         "Start by browsing preloaded conversations to get onboard.\n"
         "Check out Hint section for more tips."
     )
@@ -39,7 +38,7 @@ class ChatPanel(BasePage):
                 scale=20,
                 file_count="multiple",
                 placeholder=(
-                    "Type a message, use @WebSearch, or tag a file with @filename"
+                    "输入问题，例如：英伟达最近一季营收是多少？"
                 ),
                 container=False,
                 show_label=False,

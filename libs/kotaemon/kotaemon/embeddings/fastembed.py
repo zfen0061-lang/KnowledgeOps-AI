@@ -28,6 +28,7 @@ class FastEmbedEmbeddings(BaseEmbeddings):
         256,
         help="Batch size for embeddings. Higher values use more memory, but are faster",
     )
+    threads: Optional[int] = Param(None, help="CPU threads for the ONNX runtime")
     parallel: Optional[int] = Param(
         None,
         help=(
@@ -46,7 +47,7 @@ class FastEmbedEmbeddings(BaseEmbeddings):
         except ImportError:
             raise ImportError("Please install FastEmbed: `pip install fastembed`")
 
-        return TextEmbedding(model_name=self.model_name)
+        return TextEmbedding(model_name=self.model_name, threads=self.threads)
 
     def invoke(
         self, text: str | list[str] | Document | list[Document], *args, **kwargs

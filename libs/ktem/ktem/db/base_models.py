@@ -2,7 +2,8 @@ import datetime
 import uuid
 from typing import Optional
 
-from sqlalchemy import JSON, Column
+from sqlalchemy import JSON, Column, DateTime
+from sqlalchemy.dialects.mysql import DATETIME
 from sqlmodel import Field, SQLModel
 from tzlocal import get_localzone
 
@@ -22,14 +23,15 @@ class BaseConversation(SQLModel):
     __table_args__ = {"extend_existing": True}
 
     id: str = Field(
-        default_factory=lambda: uuid.uuid4().hex, primary_key=True, index=True
+        default_factory=lambda: uuid.uuid4().hex, primary_key=True, max_length=128
     )
     name: str = Field(
+        max_length=255,
         default_factory=lambda: "Untitled - {}".format(
             datetime.datetime.now(get_localzone()).strftime("%Y-%m-%d %H:%M:%S")
         )
     )
-    user: str = Field(default="")  # For now we only have one user
+    user: str = Field(default="", max_length=128, index=True)  # For now we only have one user
 
     is_public: bool = Field(default=False)
 
@@ -37,10 +39,12 @@ class BaseConversation(SQLModel):
     data_source: dict = Field(default={}, sa_column=Column(JSON))
 
     date_created: datetime.datetime = Field(
-        default_factory=lambda: datetime.datetime.now(get_localzone())
+        default_factory=lambda: datetime.datetime.now(get_localzone()),
+        sa_type=DateTime().with_variant(DATETIME(fsp=6), "mysql"),
     )
     date_updated: datetime.datetime = Field(
-        default_factory=lambda: datetime.datetime.now(get_localzone())
+        default_factory=lambda: datetime.datetime.now(get_localzone()),
+        sa_type=DateTime().with_variant(DATETIME(fsp=6), "mysql"),
     )
 
 
@@ -56,11 +60,11 @@ class BaseUser(SQLModel):
     __table_args__ = {"extend_existing": True}
 
     id: str = Field(
-        default_factory=lambda: uuid.uuid4().hex, primary_key=True, index=True
+        default_factory=lambda: uuid.uuid4().hex, primary_key=True, max_length=128
     )
-    username: str = Field(unique=True)
-    username_lower: str = Field(unique=True)
-    password: str
+    username: str = Field(unique=True, max_length=255)
+    username_lower: str = Field(unique=True, max_length=255)
+    password: str = Field(max_length=255)
     admin: bool = Field(default=False)
 
 
@@ -76,9 +80,9 @@ class BaseSettings(SQLModel):
     __table_args__ = {"extend_existing": True}
 
     id: str = Field(
-        default_factory=lambda: uuid.uuid4().hex, primary_key=True, index=True
+        default_factory=lambda: uuid.uuid4().hex, primary_key=True, max_length=128
     )
-    user: str = Field(default="")
+    user: str = Field(default="", max_length=128, index=True)
     setting: dict = Field(default={}, sa_column=Column(JSON))
 
 
@@ -99,4 +103,4 @@ class BaseIssueReport(SQLModel):
     issues: dict = Field(default={}, sa_column=Column(JSON))
     chat: Optional[dict] = Field(default=None, sa_column=Column(JSON))
     settings: Optional[dict] = Field(default=None, sa_column=Column(JSON))
-    user: Optional[str] = Field(default=None)
+    user: Optional[str] = Field(default=None, max_length=128)

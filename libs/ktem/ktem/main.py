@@ -6,6 +6,7 @@ from ktem.pages.help import HelpPage
 from ktem.pages.resources import ResourcesTab
 from ktem.pages.settings import SettingsPage
 from ktem.pages.setup import SetupPage
+from ktem.research.ui import ResearchTab
 from theflow.settings import settings as flowsettings
 
 KH_DEMO_MODE = getattr(flowsettings, "KH_DEMO_MODE", False)
@@ -42,18 +43,19 @@ class App(BaseApp):
     def ui(self):
         """Render the UI"""
         self._tabs = {}
+        gr.Markdown(f"# {self.app_name}")
 
         with gr.Tabs() as self.tabs:
             if self.f_user_management:
                 from ktem.pages.login import LoginPage
 
                 with gr.Tab(
-                    "Welcome", elem_id="login-tab", id="login-tab"
+                    "欢迎", elem_id="login-tab", id="login-tab"
                 ) as self._tabs["login-tab"]:
                     self.login_page = LoginPage(self)
 
             with gr.Tab(
-                "Chat",
+                "AI 问答",
                 elem_id="chat-tab",
                 id="chat-tab",
                 visible=not self.f_user_management,
@@ -63,7 +65,7 @@ class App(BaseApp):
             if len(self.index_manager.indices) == 1:
                 for index in self.index_manager.indices:
                     with gr.Tab(
-                        f"{index.name}",
+                        "文档管理",
                         elem_id="indices-tab",
                         elem_classes=[
                             "fill-main-area-height",
@@ -77,7 +79,7 @@ class App(BaseApp):
                         setattr(self, f"_index_{index.id}", page)
             elif len(self.index_manager.indices) > 1:
                 with gr.Tab(
-                    "Files",
+                    "文档管理",
                     elem_id="indices-tab",
                     elem_classes=["fill-main-area-height", "scrollable", "indices-tab"],
                     id="indices-tab",
@@ -92,9 +94,13 @@ class App(BaseApp):
                             setattr(self, f"_index_{index.id}", page)
 
             if not KH_DEMO_MODE:
+                with gr.Tab("公司研究", elem_id="research-tab", id="research-tab",
+                            visible=not self.f_user_management) as self._tabs["research-tab"]:
+                    self.research_page = ResearchTab(self)
+
                 if not KH_SSO_ENABLED:
                     with gr.Tab(
-                        "Resources",
+                        "知识库与模型",
                         elem_id="resources-tab",
                         id="resources-tab",
                         visible=not self.f_user_management,
@@ -103,7 +109,7 @@ class App(BaseApp):
                         self.resources_page = ResourcesTab(self)
 
                 with gr.Tab(
-                    "Settings",
+                    "检索设置",
                     elem_id="settings-tab",
                     id="settings-tab",
                     visible=not self.f_user_management,
@@ -112,7 +118,7 @@ class App(BaseApp):
                     self.settings_page = SettingsPage(self)
 
             with gr.Tab(
-                "Help",
+                "帮助",
                 elem_id="help-tab",
                 id="help-tab",
                 visible=not self.f_user_management,

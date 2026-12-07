@@ -11,9 +11,10 @@ class Index(SQLModel, table=True):
     __tablename__ = "ktem__index"  # type: ignore
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    name: str = Field(unique=True)
-    index_type: str = Field()
+    name: str = Field(unique=True, max_length=255)
+    index_type: str = Field(max_length=255)
     config: dict = Field(default={}, sa_column=Column(JSON))
 
 
-Index.metadata.create_all(engine)
+if engine.dialect.name == "sqlite":
+    Index.metadata.create_all(engine, tables=[Index.__table__])

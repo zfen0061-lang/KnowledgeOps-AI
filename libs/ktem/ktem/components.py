@@ -23,6 +23,11 @@ def get_docstore(collection_name: str = "default") -> BaseDocumentStore:
     from copy import deepcopy
 
     ds_conf = deepcopy(settings.KH_DOCSTORE)
+    if settings.KH_ENABLE_ALEMBIC:
+        from ktem.db.engine import engine
+        from kotaemon.storages.docstores.mysql_fulltext import MySQLFullTextDocumentStore
+
+        return MySQLFullTextDocumentStore(engine, collection_name, ds_conf["parser"])
     ds_conf["collection_name"] = collection_name
     return deserialize(ds_conf, safe=False)
 

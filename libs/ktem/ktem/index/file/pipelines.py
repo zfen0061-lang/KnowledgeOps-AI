@@ -143,14 +143,35 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
             logger.info(f"Skip retrieval because of no selected files: {self}")
             return []
 
-        retrieval_kwargs: dict = {}
+        timings = kwargs.get("timings")
+        scope_start = time.perf_counter() if timings is not None else None
+        retrieval_kwargs = {
+            key: kwargs[key] for key in ("timings", "lexical_weight", "lexical_options")
+            if key in kwargs
+        }
+        from kotaemon.storages.docstores.mysql_fulltext import MySQLFullTextDocumentStore
+
+        if isinstance(self.DS, MySQLFullTextDocumentStore):
+            if self.retrieval_mode == "text":
+                retrieval_kwargs.setdefault("lexical_options", {"profile": "metric-title"})
+            elif self.retrieval_mode == "hybrid" and not self.rerankers:
+                retrieval_kwargs.setdefault("lexical_weight", 0.35)
         with Session(engine) as session:
-            stmt = select(self.Index).where(
+            stmt = select(self.Index).join(
+                self.Source, self.Index.source_id == self.Source.id,
+            ).where(
                 self.Index.relation_type == "document",
                 self.Index.source_id.in_(doc_ids),
             )
+            if settings.KH_FEATURE_USER_MANAGEMENT:
+                stmt = stmt.where(self.Source.user == self.user_id)
             results = session.execute(stmt)
             chunk_ids = [r[0].target_id for r in results.all()]
+        if scope_start is not None:
+            timings["scope_ms"] = (time.perf_counter() - scope_start) * 1000
+
+        if not chunk_ids:
+            return []
 
         # do first round top_k extension
         retrieval_kwargs["do_extend"] = True
@@ -202,6 +223,7 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
                 extra_docs = self.vector_retrieval(
                     text="",
                     top_k=50,
+                    scope=chunk_ids,
                     where=queries[0] if len(queries) == 1 else {"$or": queries},
                 )
                 for doc in extra_docs:
@@ -236,44 +258,44 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
 
         return {
             "reranking_llm": {
-                "name": "LLM for relevant scoring",
+                "name": "相关性评分使用的语言模型",
                 "value": reranking_llm,
                 "component": "dropdown",
                 "choices": reranking_llm_choices,
                 "special_type": "llm",
             },
             "num_retrieval": {
-                "name": "Number of document chunks to retrieve",
-                "value": 10,
+                "name": "每次检索的文档片段数",
+                "value": 5,
                 "component": "number",
             },
             "retrieval_mode": {
-                "name": "Retrieval mode",
+                "name": "检索方式",
                 "value": "hybrid",
-                "choices": ["vector", "text", "hybrid"],
+                "choices": [("向量检索", "vector"), ("关键词检索", "text"), ("混合检索", "hybrid")],
                 "component": "dropdown",
             },
             "prioritize_table": {
-                "name": "Prioritize table",
+                "name": "优先检索表格",
                 "value": False,
                 "choices": [True, False],
                 "component": "checkbox",
             },
             "mmr": {
-                "name": "Use MMR",
+                "name": "启用结果多样化（MMR）",
                 "value": False,
                 "choices": [True, False],
                 "component": "checkbox",
             },
             "use_reranking": {
-                "name": "Use reranking",
+                "name": "启用重排",
                 "value": True,
                 "choices": [True, False],
                 "component": "checkbox",
             },
             "use_llm_reranking": {
-                "name": "Use LLM relevant scoring",
-                "value": not config("USE_LOW_LLM_REQUESTS", default=False, cast=bool),
+                "name": "使用语言模型进行相关性评分",
+                "value": False,
                 "choices": [True, False],
                 "component": "checkbox",
             },
@@ -644,13 +666,20 @@ class IndexPipeline(BaseComponent):
 
         extra_info["file_id"] = file_id
         extra_info["collection_name"] = self.collection_name
+        extra_info = {**kwargs.get("source_metadata", {}), **extra_info}
 
         yield Document(f" => Converting {file_name} to text", channel="debug")
-        docs = self.loader.load_data(file_path, extra_info=extra_info)
-        yield Document(f" => Converted {file_name} to text", channel="debug")
-        yield from self.handle_docs(docs, file_id, file_name)
-
-        self.finish(file_id, file_path)
+        try:
+            docs = self.loader.load_data(file_path, extra_info=extra_info)
+            yield Document(f" => Converted {file_name} to text", channel="debug")
+            yield from self.handle_docs(docs, file_id, file_name)
+            self.finish(file_id, file_path)
+        except Exception:
+            try:
+                self.delete_file(file_id)
+            except Exception:
+                logger.exception("Could not clean up failed indexing for %s", file_name)
+            raise
 
         yield Document(f" => Finished indexing {file_name}", channel="debug")
         return file_id, docs
@@ -714,21 +743,21 @@ class IndexDocumentPipeline(BaseFileIndexIndexing):
     def get_user_settings(cls):
         return {
             "reader_mode": {
-                "name": "File loader",
+                "name": "文档解析方式",
                 "value": "default",
                 "choices": [
-                    ("Default (open-source)", "default"),
-                    ("Adobe API (figure+table extraction)", "adobe"),
+                    ("默认开源解析器", "default"),
+                    ("Adobe API（提取图表）", "adobe"),
                     (
-                        "Azure AI Document Intelligence (figure+table extraction)",
+                        "Azure AI 文档智能（提取图表）",
                         "azure-di",
                     ),
-                    ("Docling (figure+table extraction)", "docling"),
+                    ("Docling（提取图表）", "docling"),
                     (
-                        "PaddleOCR PPStructureV3 (table+figure extraction)",
+                        "PaddleOCR PPStructureV3（提取图表）",
                         "paddle-struct",
                     ),
-                    ("PaddleOCR-VL (VLM document parsing)", "paddle-vl"),
+                    ("PaddleOCR-VL（视觉文档解析）", "paddle-vl"),
                 ],
                 "component": "dropdown",
             },

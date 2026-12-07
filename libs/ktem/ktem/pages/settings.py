@@ -15,6 +15,7 @@ signout_js = """
 function(u, c, pw, pwc) {
     removeFromStorage('username');
     removeFromStorage('password');
+    window.location.assign('logout');
     return [u, c, pw, pwc];
 }
 """
@@ -120,13 +121,13 @@ class SettingsPage(BasePage):
     def on_building_ui(self):
         if not KH_SSO_ENABLED:
             self.setting_save_btn = gr.Button(
-                "Save & Close",
+                "保存并返回",
                 variant="primary",
                 elem_classes=["right-button"],
                 elem_id="save-setting-btn",
             )
         if self._app.f_user_management:
-            with gr.Tab("User settings"):
+            with gr.Tab("用户设置"):
                 self.user_tab()
 
         self.app_tab()
@@ -168,7 +169,7 @@ class SettingsPage(BasePage):
             )
 
             def get_name(user_id):
-                name = "Current user: "
+                name = "当前用户："
                 if user_id:
                     with Session(engine) as session:
                         statement = select(User).where(User.id == user_id)
@@ -226,7 +227,7 @@ class SettingsPage(BasePage):
                 show_progress="hidden",
             )
             onSignOutClick = self.signout.click(
-                lambda: (None, "Current user: ___", "", ""),
+                lambda: (None, "当前用户：___", "", ""),
                 inputs=[],
                 outputs=[
                     self._user_id,
@@ -247,22 +248,22 @@ class SettingsPage(BasePage):
 
     def user_tab(self):
         # user management
-        self.current_name = gr.Markdown("Current user: ___")
+        self.current_name = gr.Markdown("当前用户：___")
 
         if KH_SSO_ENABLED:
             import gradiologin as grlogin
 
-            self.sso_signout = grlogin.LogoutButton("Logout")
+            self.sso_signout = grlogin.LogoutButton("退出登录")
         else:
-            self.signout = gr.Button("Logout")
+            self.signout = gr.Button("退出登录")
 
             self.password_change = gr.Textbox(
-                label="New password", interactive=True, type="password"
+                label="新密码", interactive=True, type="password"
             )
             self.password_change_confirm = gr.Textbox(
-                label="Confirm password", interactive=True, type="password"
+                label="确认密码", interactive=True, type="password"
             )
-            self.password_change_btn = gr.Button("Change password", interactive=True)
+            self.password_change_btn = gr.Button("修改密码", interactive=True)
 
     def change_password(self, user_id, password, password_confirm):
         from ktem.pages.resources.user import validate_password
@@ -282,14 +283,14 @@ class SettingsPage(BasePage):
                 user.password = hashed_password
                 session.add(user)
                 session.commit()
-                gr.Info("Password changed")
+                gr.Info("密码已修改。")
             else:
-                gr.Warning("User not found")
+                gr.Warning("未找到用户。")
 
         return "", ""
 
     def app_tab(self):
-        with gr.Tab("General", visible=self._render_app_tab):
+        with gr.Tab("通用", visible=self._render_app_tab):
             for n, si in self._default_settings.application.settings.items():
                 obj = render_setting_item(si, si.value)
                 self._components[f"application.{n}"] = obj
@@ -300,15 +301,17 @@ class SettingsPage(BasePage):
 
     def index_tab(self):
         # TODO: double check if we need general
-        # with gr.Tab("General"):
+        # with gr.Tab("通用"):
         #     for n, si in self._default_settings.index.settings.items():
         #         obj = render_setting_item(si, si.value)
         #         self._components[f"index.{n}"] = obj
 
         id2name = {k: v.name for k, v in self._app.index_manager.info().items()}
-        with gr.Tab("Retrieval settings", visible=self._render_index_tab):
+        with gr.Tab("文档检索", visible=self._render_index_tab):
             for pn, sig in self._default_settings.index.options.items():
-                name = id2name.get(pn, f"<id {pn}>")
+                name = id2name.get(pn, f"知识库 {pn}")
+                if name == "Financial Research Demo":
+                    name = "金融研究演示"
                 with gr.Tab(name):
                     for n, si in sig.settings.items():
                         obj = render_setting_item(si, si.value)
@@ -319,7 +322,7 @@ class SettingsPage(BasePage):
                             self._embeddings.append(obj)
 
     def reasoning_tab(self):
-        with gr.Tab("Reasoning settings", visible=self._render_reasoning_tab):
+        with gr.Tab("问答设置", visible=self._render_reasoning_tab):
             with gr.Group():
                 for n, si in self._default_settings.reasoning.settings.items():
                     if n == "use":
@@ -331,10 +334,16 @@ class SettingsPage(BasePage):
                     if si.special_type == "embedding":
                         self._embeddings.append(obj)
 
-            gr.Markdown("### Reasoning-specific settings")
-            self._components["reasoning.use"] = render_setting_item(
-                self._default_settings.reasoning.settings["use"],
-                self._default_settings.reasoning.settings["use"].value,
+            gr.Markdown("### 问答进阶设置")
+            mode = self._default_settings.reasoning.settings["use"]
+            self._components["reasoning.use"] = gr.Radio(
+                label=mode.name,
+                value=mode.value,
+                choices=[
+                    (reasonings[key].get_info()["name"] if key in reasonings else label, key)
+                    for label, key in mode.choices
+                ],
+                interactive=True,
             )
 
             for idx, (pn, sig) in enumerate(
@@ -346,10 +355,10 @@ class SettingsPage(BasePage):
                 ) as self._reasoning_mode[pn]:
                     reasoning = reasonings.get(pn, None)
                     if reasoning is None:
-                        gr.Markdown("**Name**: Description")
+                        gr.Markdown("暂无此问答方式的说明。")
                     else:
                         info = reasoning.get_info()
-                        gr.Markdown(f"**{info['name']}**: {info['description']}")
+                        gr.Markdown(f"**{info['name']}**\n\n{info['description']}")
                     for n, si in sig.settings.items():
                         obj = render_setting_item(si, si.value)
                         self._components[f"reasoning.options.{pn}.{n}"] = obj
@@ -413,7 +422,7 @@ class SettingsPage(BasePage):
         """
         setting = {key: value for key, value in zip(self.component_names(), args)}
         if user_id is None:
-            gr.Warning("Need to login before saving settings")
+            gr.Warning("请登录后保存设置。")
             return setting
 
         with Session(engine) as session:
@@ -427,7 +436,7 @@ class SettingsPage(BasePage):
             session.add(user_setting)
             session.commit()
 
-        gr.Info("Setting saved")
+        gr.Info("设置已保存。")
         return setting
 
     def components(self) -> list:
@@ -454,9 +463,9 @@ class SettingsPage(BasePage):
             from ktem.llms.manager import llms
 
             if llms._default:
-                llm_choices = [(f"{llms._default} (default)", "")]
+                llm_choices = [(f"{llms._default}（默认）", "")]
             else:
-                llm_choices = [("(random)", "")]
+                llm_choices = [("随机选择", "")]
             llm_choices += [(_, _) for _ in llms.options().keys()]
             return gr.update(choices=llm_choices)
 
@@ -464,7 +473,7 @@ class SettingsPage(BasePage):
             from ktem.embeddings.manager import embedding_models_manager
 
             if embedding_models_manager._default:
-                emb_choices = [(f"{embedding_models_manager._default} (default)", "")]
+                emb_choices = [(f"{embedding_models_manager._default}（默认）", "")]
             else:
                 emb_choices = [("(random)", "")]
             emb_choices += [(_, _) for _ in embedding_models_manager.options().keys()]

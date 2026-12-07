@@ -1,20 +1,17 @@
 import uuid
-from datetime import datetime
 from typing import Any, Optional, Type
 
 from ktem.components import filestorage_path, get_docstore, get_vectorstore
+from ktem.db.access import register_owned
 from ktem.db.engine import engine
 from ktem.index.base import BaseIndex
-from sqlalchemy import JSON, Column, DateTime, Integer, String, UniqueConstraint
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.ext.mutable import MutableDict
 from theflow.settings import settings as flowsettings
 from theflow.utils.modules import import_dotted_string
-from tzlocal import get_localzone
 
 from kotaemon.storages import BaseDocumentStore, BaseVectorStore
 
 from .base import BaseFileIndexIndexing, BaseFileIndexRetriever
+from .schema import file_models
 
 
 def generate_uuid():
@@ -57,98 +54,8 @@ class FileIndex(BaseIndex):
             - Document store
             - File storage path
         """
-        Base = declarative_base()
-
-        if self.config.get("private", False):
-            Source = type(
-                "Source",
-                (Base,),
-                {
-                    "__tablename__": f"index__{self.id}__source",
-                    "__table_args__": (
-                        UniqueConstraint("name", "user", name="_name_user_uc"),
-                    ),
-                    "id": Column(
-                        String,
-                        primary_key=True,
-                        default=lambda: str(uuid.uuid4()),
-                        unique=True,
-                    ),
-                    "name": Column(String),
-                    "path": Column(String),
-                    "size": Column(Integer, default=0),
-                    "date_created": Column(
-                        DateTime(timezone=True), default=datetime.now(get_localzone())
-                    ),
-                    "user": Column(String, default=""),
-                    "note": Column(
-                        MutableDict.as_mutable(JSON),  # type: ignore
-                        default={},
-                    ),
-                },
-            )
-        else:
-            Source = type(
-                "Source",
-                (Base,),
-                {
-                    "__tablename__": f"index__{self.id}__source",
-                    "id": Column(
-                        String,
-                        primary_key=True,
-                        default=lambda: str(uuid.uuid4()),
-                        unique=True,
-                    ),
-                    "name": Column(String, unique=True),
-                    "path": Column(String),
-                    "size": Column(Integer, default=0),
-                    "date_created": Column(
-                        DateTime(timezone=True), default=datetime.now(get_localzone())
-                    ),
-                    "user": Column(String, default=""),
-                    "note": Column(
-                        MutableDict.as_mutable(JSON),  # type: ignore
-                        default={},
-                    ),
-                },
-            )
-        Index = type(
-            "IndexTable",
-            (Base,),
-            {
-                "__tablename__": f"index__{self.id}__index",
-                "id": Column(Integer, primary_key=True, autoincrement=True),
-                "source_id": Column(String),
-                "target_id": Column(String),
-                "relation_type": Column(String),
-                "user": Column(String, default=""),
-            },
-        )
-        FileGroup = type(
-            "FileGroupTable",
-            (Base,),
-            {
-                "__tablename__": f"index__{self.id}__group",
-                "__table_args__": (
-                    UniqueConstraint("name", "user", name="_name_user_uc"),
-                ),
-                "id": Column(
-                    String,
-                    primary_key=True,
-                    default=lambda: str(uuid.uuid4()),
-                    unique=True,
-                ),
-                "date_created": Column(
-                    DateTime(timezone=True), default=datetime.now(get_localzone())
-                ),
-                "name": Column(String),
-                "user": Column(String, default=""),
-                "data": Column(
-                    MutableDict.as_mutable(JSON),  # type: ignore
-                    default={"files": []},
-                ),
-            },
-        )
+        Source, Index, FileGroup = file_models(self.id, self.config.get("private", False))
+        register_owned(Source, FileGroup)
 
         self._vs: BaseVectorStore = get_vectorstore(f"index_{self.id}")
         self._docstore: BaseDocumentStore = get_docstore(f"index_{self.id}")
@@ -327,8 +234,6 @@ class FileIndex(BaseIndex):
         # create the resources
         self._setup_resources()
         self._resources["Source"].metadata.create_all(engine)  # type: ignore
-        self._resources["Index"].metadata.create_all(engine)  # type: ignore
-        self._resources["FileGroup"].metadata.create_all(engine)  # type: ignore
         self._fs_path.mkdir(parents=True, exist_ok=True)
 
     def on_delete(self):

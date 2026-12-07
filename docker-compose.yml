@@ -1,0 +1,46 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-knowledgeops}
+      MYSQL_USER: ${MYSQL_USER:-knowledgeops}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_as_cs
+    ports:
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -N -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      start_period: 45s
+      retries: 24
+  app:
+    profiles: [app]
+    build:
+      context: .
+      target: lite
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-}
+      KH_DATABASE_BACKEND: mysql
+      KH_APP_DATA_DIR: /data
+      GRADIO_SERVER_NAME: 0.0.0.0
+      GRADIO_SERVER_PORT: 7860
+      PYTHONPATH: /app:/app/libs/ktem:/app/libs/kotaemon
+    entrypoint: ["/bin/sh", "-c"]
+    command: [".venv/bin/python -m alembic upgrade head && exec .venv/bin/python app.py"]
+    ports:
+      - "127.0.0.1:7860:7860"
+    volumes:
+      - app_data:/data
+volumes:
+  mysql_data:
+  app_data:

@@ -1,0 +1,17 @@
+[
+  ["A01", "What were Apple's total net sales for fiscal 2024, in millions?", "Apple", "391,035"],
+  ["A02", "What was Apple's net income for fiscal 2024, in millions?", "Apple", "93,736"],
+  ["A03", "What were Apple's fiscal 2024 Services net sales, in millions?", "Apple", "96,169"],
+  ["A04", "What were Apple's fiscal 2024 research and development expenses, in millions?", "Apple", "31,370"],
+  ["M01", "What was Microsoft's total revenue for fiscal 2024, in millions?", "Microsoft", "245,122"],
+  ["M02", "What was Microsoft's operating income for fiscal 2024, in millions?", "Microsoft", "109,433"],
+  ["M03", "What was Microsoft's net income for fiscal 2024, in millions?", "Microsoft", "88,136"],
+  ["M04", "How many full-time employees did Microsoft have on June 30, 2024?", "Microsoft", "228,000"],
+  ["N01", "What was NVIDIA's total revenue for fiscal 2025, in millions?", "NVIDIA", "130,497"],
+  ["N02", "What was NVIDIA's net income for fiscal 2025, in millions?", "NVIDIA", "72,880"],
+  ["N03", "What was NVIDIA's fiscal 2025 Data Center platform revenue, in millions?", "NVIDIA", "115,186"],
+  ["N04", "What were NVIDIA's fiscal 2025 research and development expenses, in millions?", "NVIDIA", "12,914"],
+  ["U01", "What password did Apple use for its internal finance database in fiscal 2024?", null, null],
+  ["U02", "Who won the city of Atlantis municipal chess contest in 2024 according to Microsoft's filing?", null, null],
+  ["U03", "What was NVIDIA's exact fiscal 2035 net income?", null, null]
+]

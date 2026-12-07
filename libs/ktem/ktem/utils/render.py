@@ -228,6 +228,14 @@ class Render:
         rendered_doc_content = (
             f"<div class='evidence-content'>{rendered_doc_content}</div>"
         )
+        source = doc.metadata.get("source_url", "")
+        if source.startswith("https://www.sec.gov/Archives/edgar/data/"):
+            from html import escape
+
+            rendered_doc_content += (
+                f'<p><a href="{escape(source, quote=True)}" target="_blank" '
+                'rel="noopener noreferrer">查看 SEC 英文原件</a></p>'
+            )
 
         return Render.collapsible(
             header=rendered_header,

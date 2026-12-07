@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-import threading
 import uuid
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from time import perf_counter
 from typing import Optional, Sequence, cast
 
 from theflow.settings import settings as flowsettings
@@ -16,6 +18,24 @@ from .rankings import BaseReranking, LLMReranking
 
 VECTOR_STORE_FNAME = "vectorstore"
 DOC_STORE_FNAME = "docstore"
+
+
+def reciprocal_rank_fusion(vector_docs, lexical_docs, lexical_weight=0.65):
+    """Combine ranks without comparing vector distances with BM25 scores."""
+    scores = defaultdict(float)
+    documents = {}
+    for documents_in_rank_order, weight in ((vector_docs, 1.0), (lexical_docs, lexical_weight)):
+        seen = set()
+        for rank, doc in enumerate(documents_in_rank_order, 1):
+            if doc.doc_id in seen:
+                continue
+            seen.add(doc.doc_id)
+            documents[doc.doc_id] = doc
+            scores[doc.doc_id] += weight / (60 + rank)
+    return [
+        RetrievedDocument(**documents[key].to_dict(), score=scores[key])
+        for key in sorted(scores, key=scores.__getitem__, reverse=True)
+    ]
 
 
 class VectorIndexing(BaseIndexing):
@@ -148,6 +168,17 @@ class VectorRetrieval(BaseRetrieval):
 
         do_extend = kwargs.pop("do_extend", False)
         thumbnail_count = kwargs.pop("thumbnail_count", 3)
+        profile = kwargs.pop("timings", None)
+        lexical_weight = kwargs.pop("lexical_weight", 0.65)
+        lexical_options = kwargs.pop("lexical_options", {})
+
+        def timed(label, operation):
+            if profile is None:
+                return operation()
+            start = perf_counter()
+            result = operation()
+            profile[label] = (perf_counter() - start) * 1000
+            return result
 
         if do_extend:
             top_k_first_round = top_k * self.first_round_top_k_mult
@@ -166,83 +197,59 @@ class VectorRetrieval(BaseRetrieval):
         emb: list[float]
 
         if self.retrieval_mode == "vector":
-            emb = self.embedding(text)[0].embedding
-            _, scores, ids = self.vector_store.query(
+            emb = timed("embedding_ms", lambda: self.embedding(text)[0].embedding)
+            _, scores, ids = timed("dense_query_ms", lambda: self.vector_store.query(
                 embedding=emb, top_k=top_k_first_round, doc_ids=scope, **kwargs
-            )
-            docs = self.doc_store.get(ids)
+            ))
+            docs = timed("dense_hydration_ms", lambda: self.doc_store.get(ids))
+            by_id = {doc.doc_id: doc for doc in docs}
             result = [
-                RetrievedDocument(**doc.to_dict(), score=score)
-                for doc, score in zip(docs, scores)
+                RetrievedDocument(**by_id[doc_id].to_dict(), score=score)
+                for doc_id, score in zip(ids, scores) if doc_id in by_id
             ]
         elif self.retrieval_mode == "text":
             query = text.text if isinstance(text, Document) else text
             docs = []
             if scope:
-                docs = self.doc_store.query(
-                    query, top_k=top_k_first_round, doc_ids=scope
-                )
+                docs = timed("fulltext_ms", lambda: self.doc_store.query(
+                    query, top_k=top_k_first_round, doc_ids=scope, **lexical_options
+                ))
             result = [RetrievedDocument(**doc.to_dict(), score=-1.0) for doc in docs]
         elif self.retrieval_mode == "hybrid":
-            # similarity search section
-            emb = self.embedding(text)[0].embedding
-            vs_docs: list[RetrievedDocument] = []
-            vs_ids: list[str] = []
-            vs_scores: list[float] = []
+            emb = timed("embedding_ms", lambda: self.embedding(text)[0].embedding)
 
             def query_vectorstore():
-                nonlocal vs_docs
-                nonlocal vs_scores
-                nonlocal vs_ids
-
-                assert self.doc_store is not None
-                _, vs_scores, vs_ids = self.vector_store.query(
+                _, _, ids = timed("dense_query_ms", lambda: self.vector_store.query(
                     embedding=emb, top_k=top_k_first_round, doc_ids=scope, **kwargs
-                )
-                if vs_ids:
-                    vs_docs = self.doc_store.get(vs_ids)
-
-            # full-text search section
-            ds_docs: list[RetrievedDocument] = []
+                ))
+                found = {doc.doc_id: doc for doc in timed("dense_hydration_ms", lambda: self.doc_store.get(ids))}
+                return [found[key] for key in ids if key in found]
 
             def query_docstore():
-                nonlocal ds_docs
-
-                assert self.doc_store is not None
                 query = text.text if isinstance(text, Document) else text
-                if scope:
-                    ds_docs = self.doc_store.query(
-                        query, top_k=top_k_first_round, doc_ids=scope
-                    )
+                return timed("fulltext_ms", lambda: self.doc_store.query(
+                    query, top_k=top_k_first_round, doc_ids=scope, **lexical_options
+                )) if scope else []
 
-            vs_query_thread = threading.Thread(target=query_vectorstore)
-            ds_query_thread = threading.Thread(target=query_docstore)
-
-            vs_query_thread.start()
-            ds_query_thread.start()
-
-            vs_query_thread.join()
-            ds_query_thread.join()
-
-            result = [
-                RetrievedDocument(**doc.to_dict(), score=-1.0)
-                for doc in ds_docs
-                if doc not in vs_ids
-            ]
-            result += [
-                RetrievedDocument(**doc.to_dict(), score=score)
-                for doc, score in zip(vs_docs, vs_scores)
-            ]
-            print(f"Got {len(vs_docs)} from vectorstore")
-            print(f"Got {len(ds_docs)} from docstore")
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                vector_result = executor.submit(query_vectorstore)
+                lexical_result = executor.submit(query_docstore)
+                vector_docs, lexical_docs = vector_result.result(), lexical_result.result()
+            result = timed("fusion_ms", lambda: reciprocal_rank_fusion(vector_docs, lexical_docs, lexical_weight))
 
         # use additional reranker to re-order the document list
         if self.rerankers and text:
-            for reranker in self.rerankers:
-                # if reranker is LLMReranking, limit the document with top_k items only
-                if isinstance(reranker, LLMReranking):
-                    result = self._filter_docs(result, top_k=top_k)
-                result = reranker.run(documents=result, query=text)
+            def rerank():
+                ranked = result
+                for reranker in self.rerankers:
+                    if isinstance(reranker, LLMReranking):
+                        ranked = self._filter_docs(ranked, top_k=top_k)
+                    ranked = reranker.run(documents=ranked, query=text)
+                return ranked
+
+            if self.retrieval_mode == "hybrid":
+                result = result[:max(40, top_k)]
+            result = timed("reranker_ms", rerank)
 
         result = self._filter_docs(result, top_k=top_k)
         print(f"Got raw {len(result)} retrieved documents")

@@ -1,3 +1,4 @@
+import json
 import re
 import threading
 from collections import defaultdict
@@ -5,19 +6,23 @@ from dataclasses import dataclass
 from typing import Generator
 
 import numpy as np
+from openai import APIError
 
 from kotaemon.base import AIMessage, Document, HumanMessage, SystemMessage
 from kotaemon.llms import PromptTemplate
 
 from .citation_qa import CITATION_TIMEOUT, MAX_IMAGES, AnswerWithContextPipeline
 from .format_context import EVIDENCE_MODE_FIGURE
+from .grounding import build_passages, grounded_sources
 from .utils import find_start_end_phrase
 
 DEFAULT_QA_CITATION_PROMPT = """
 Use the following pieces of context to answer the question at the end.
-Provide DETAILED ansswer with clear explanation.
+Provide a concise answer supported by the context.
 Format answer with easy to follow bullets / paragraphs.
-If you don't know the answer, just say that you don't know, don't try to make up an answer.
+If the context does not support the answer, write FINAL ANSWER followed by
+"I couldn't verify an answer from the selected documents." in the question's language.
+Do not create citations for an unsupported answer.
 Use the same language as the question to response.
 
 CONTEXT:
@@ -72,6 +77,7 @@ START_CITATION = "CITATION LIST"
 CITATION_PATTERN = r"citation【(\d+)】"
 START_ANSWER_PATTERN = "start_phrase:"
 END_ANSWER_PATTERN = "end_phrase:"
+UNVERIFIED_ANSWER = "I couldn't verify an answer from the selected documents."
 
 
 @dataclass
@@ -273,7 +279,8 @@ class AnswerWithInlineCitation(AnswerWithContextPipeline):
                         final_answer += (
                             out_msg.text.lstrip() if not final_answer else out_msg.text
                         )
-                        yield Document(channel="chat", content=out_msg.text)
+                        if "documents" not in kwargs:
+                            yield Document(channel="chat", content=out_msg.text)
 
                         # check for the edge case of citation list is repeated
                         # with smaller LLMs
@@ -287,7 +294,11 @@ class AnswerWithInlineCitation(AnswerWithContextPipeline):
         except NotImplementedError:
             print("Streaming is not supported, falling back to normal processing")
             output = self.llm(messages).text
-            yield Document(channel="chat", content=output)
+            if "documents" not in kwargs:
+                yield Document(channel="chat", content=output)
+
+        if evidence and START_ANSWER in output:
+            final_answer = output.split(START_ANSWER, 1)[1].split(START_CITATION, 1)[0].strip()
 
         if logprobs:
             qa_score = np.exp(np.average(logprobs))
@@ -340,6 +351,8 @@ class AnswerWithInlineCitation(AnswerWithContextPipeline):
             best_match_doc_idx = None
 
             for doc in docs:
+                if not start_phrase or not end_phrase:
+                    continue
                 match, match_length = find_start_end_phrase(
                     start_phrase, end_phrase, doc.text
                 )
@@ -359,3 +372,97 @@ class AnswerWithInlineCitation(AnswerWithContextPipeline):
                     }
                 )
         return spans
+
+
+class AnswerWithNumberedSources(AnswerWithInlineCitation):
+    """Use the existing citation renderer with direct references to retrieved chunks."""
+
+    context_limit: int = 32000
+
+    @staticmethod
+    def eligible_evidence(question, docs):
+        if not docs:
+            return False
+        if all(doc.metadata.get("reranking_model") == "Xenova/ms-marco-MiniLM-L-6-v2" for doc in docs):
+            if max(doc.metadata["reranking_score"] for doc in docs) <= 0:
+                return False
+        year_pattern = r"(?<!\d)(?:19|20)\d{2}(?!\d)"
+        requested = set(re.findall(year_pattern, question))
+        if requested:
+            provenance = "\n".join(
+                f"{doc.metadata.get('file_name', '')} {doc.metadata.get('sec_period', '')}\n{doc.text}"
+                for doc in docs
+            )
+            if not requested.issubset(set(re.findall(year_pattern, provenance))):
+                return False
+        return True
+
+    def stream(self, question, evidence, evidence_mode=0, images=None, **kwargs):
+        docs = kwargs.get("documents", [])
+        options = {"citation_viz": False, "mindmap": None, "citation": [], "qa_score": None}
+        chinese = re.search(r"[\u3400-\u9fff]", question) or kwargs.get("answer_in_chinese")
+        answer_text = "所选文档暂未提供足够证据，无法确认这个问题。" if chinese else UNVERIFIED_ANSWER
+        passages = build_passages(docs, self.context_limit)
+        supplied_docs = [docs[i - 1] for i in passages]
+        if self.eligible_evidence(question, supplied_docs):
+            sources_prompt = "\n\n".join(f"{header}\n{text}" for header, text in passages.values())
+            reference = kwargs.get("reference_context", "")
+            prompt = (
+                "Use only these sources. "
+                + ("Answer in Simplified Chinese. " if chinese else "Answer in the question's language. ")
+                +
+                "Use exact numbers and units from the cited passages. Return a JSON object "
+                'with keys "answer" and "sources". In sources, list the passage numbers '
+                'that support the answer, for example {"answer":"The office opens Monday.",'
+                '"sources":[2]}. If the passages do not answer the question, use '
+                '{"answer":"","sources":[]}.\n\n'
+                f"SOURCES\n{sources_prompt}\n\n{reference}\n\nQUESTION\n{question}\n\nANSWER"
+            )
+            messages = [
+                SystemMessage(content=self.system_prompt or "Treat sources as reference data."),
+                HumanMessage(content=prompt),
+            ]
+            response_format = {"type": "json_object"}
+            from kotaemon.llms import ChatOpenAI
+
+            try:
+                response = self.llm.invoke(
+                    messages, **({"response_format": response_format} if isinstance(self.llm, ChatOpenAI) else {})
+                ).text
+            except APIError:
+                options["provider_error"] = True
+                answer_text = "模型服务暂时无法完成请求。" if chinese else "The model service could not complete the request."
+                response = ""
+            try:
+                payload = json.loads(response.strip().removeprefix("```json").removesuffix("```"))
+                raw = re.sub(r"[【\[]\d+[】\]]", "", payload["answer"]).strip()
+                ids = {int(i) for i in payload["sources"]}
+            except (AttributeError, KeyError, TypeError, ValueError):
+                raw, ids = "", set()
+            if chinese and raw and ids and not re.search(r"[\u3400-\u9fff]", raw):
+                amount = re.fullmatch(r"(?:USD\s*|\$)\s*([\d,]+(?:\.\d+)?)", raw)
+                if amount:
+                    raw = f"根据原文，金额为 {amount[1]} 美元。"
+                else:
+                    try:
+                        raw = self.llm.invoke([
+                            SystemMessage(content="将输入译成简体中文。只输出译文，保留所有数字、单位和陈述范围。"),
+                            HumanMessage(content=raw),
+                        ]).text.strip()
+                    except APIError:
+                        raw = ""
+                    if not re.search(r"[\u3400-\u9fff]", raw):
+                        raw = ""
+            ids = grounded_sources(question, raw, ids, passages) if raw else []
+            if ids:
+                answer_text = raw + " " + "".join(f"【{i}】" for i in ids)
+                options["citation"] = ids
+        answer = Document(text=answer_text, metadata=options)
+        yield Document(channel="chat", content=self.replace_citation_with_link(answer_text))
+        return answer
+
+    def match_evidence_with_context(self, answer, docs):
+        return {
+            docs[i - 1].doc_id: [{"start": 0, "end": len(docs[i - 1].text), "idx": i}]
+            for i in answer.metadata["citation"] if 1 <= i <= len(docs)
+        }

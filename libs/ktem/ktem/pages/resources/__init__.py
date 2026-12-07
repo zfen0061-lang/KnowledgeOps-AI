@@ -3,37 +3,46 @@ from ktem.app import BasePage
 from ktem.db.models import User, engine
 from ktem.embeddings.ui import EmbeddingManagement
 from ktem.index.ui import IndexManagement
+from ktem.llms.manager import llms
 from ktem.llms.ui import LLMManagement
-from ktem.mcp.ui import MCPManagement
+from ktem.pages.help import model_api_guide
 from ktem.rerankings.ui import RerankingManagement
 from sqlmodel import Session, select
+from theflow.settings import settings
 
 from .user import UserManagement
 
 
 class ResourcesTab(BasePage):
+    admin_only = True
+
     def __init__(self, app):
         self._app = app
         self.on_building_ui()
 
     def on_building_ui(self):
-        with gr.Tab("Index Collections") as self.index_management_tab:
+        with gr.Tab("知识库") as self.index_management_tab:
             self.index_management = IndexManagement(self._app)
 
-        with gr.Tab("LLMs") as self.llm_management_tab:
+        with gr.Tab("模型设置") as self.llm_management_tab:
+            env_models = getattr(settings, "KH_ENV_LLMS", {})
+            gr.Markdown(f"**当前默认模型：** `{llms.get_default_name()}`")
+            for provider, label in (("deepseek", "DeepSeek"), ("openai", "OpenAI")):
+                entry = env_models.get(provider)
+                status = f"已读取配置 · `{entry['spec']['model']}`" if entry else "未配置"
+                gr.Markdown(f"**{label}** · {status}")
+            with gr.Accordion("模型 API 接入", open=not any(name in env_models for name in ("deepseek", "openai"))):
+                gr.Markdown(model_api_guide())
             self.llm_management = LLMManagement(self._app)
 
-        with gr.Tab("Embeddings") as self.emb_management_tab:
+        with gr.Tab("向量模型") as self.emb_management_tab:
             self.emb_management = EmbeddingManagement(self._app)
 
-        with gr.Tab("Rerankings") as self.rerank_management_tab:
+        with gr.Tab("重排模型") as self.rerank_management_tab:
             self.rerank_management = RerankingManagement(self._app)
 
-        with gr.Tab("MCP Servers") as self.mcp_management_tab:
-            self.mcp_management = MCPManagement(self._app)
-
         if self._app.f_user_management:
-            with gr.Tab("Users", visible=False) as self.user_management_tab:
+            with gr.Tab("用户", visible=False) as self.user_management_tab:
                 self.user_management = UserManagement(self._app)
 
     def on_subscribe_public_events(self):

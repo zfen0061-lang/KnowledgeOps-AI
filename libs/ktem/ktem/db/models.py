@@ -1,4 +1,5 @@
 import ktem.db.base_models as base_models
+from ktem.db.access import register_owned
 from ktem.db.engine import engine
 from sqlmodel import SQLModel
 from theflow.settings import settings
@@ -44,6 +45,7 @@ class Settings(_base_settings, table=True):  # type: ignore
 class IssueReport(_base_issue_report, table=True):  # type: ignore
     """Record of issues"""
 
+register_owned(Conversation, Settings, IssueReport)
 
 if not getattr(settings, "KH_ENABLE_ALEMBIC", False):
     SQLModel.metadata.create_all(engine)

@@ -1,4 +1,5 @@
 import email
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -6,6 +7,49 @@ from llama_index.core.readers.base import BaseReader
 from theflow.settings import settings as flowsettings
 
 from kotaemon.base import Document
+
+
+def financial_table_sections(html: str):
+    """Repeat date and unit headers when breaking SEC tables into row groups."""
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    for table in soup.find_all("table"):
+        if table.find("table"):
+            continue
+        rows = []
+        for row in table.find_all("tr"):
+            cells = [
+                " ".join(cell.stripped_strings)
+                for cell in row.find_all(["td", "th"], recursive=False)
+            ]
+            cells = [cell for cell in cells if cell]
+            if cells:
+                rows.append(cells)
+        header = next(
+            (i for i, row in enumerate(rows[:10]) if len(re.findall(
+                r"\b(?:19|20)\d{2}\b", " ".join(row)
+            )) >= 2 and len(row) <= 8),
+            None,
+        )
+        if header is None:
+            continue
+        title = " | ".join(
+            " | ".join(row) for row in rows[:header + 1]
+        )
+        if len(title) > 700:
+            continue
+        block = []
+        for row in rows[header + 1:]:
+            line = " | ".join(row)
+            if len(line) > 700:
+                continue
+            if sum(map(len, block)) + len(line) > 900:
+                yield title + "\n" + "\n".join(block)
+                block = []
+            block.append(line)
+        if block:
+            yield title + "\n" + "\n".join(block)
 
 
 class HtmlReader(BaseReader):
@@ -49,8 +93,7 @@ class HtmlReader(BaseReader):
 
         file_path = Path(file_path).resolve()
 
-        with file_path.open("r") as f:
-            html_text = "".join([line[:-1] for line in f.readlines()])
+        html_text = file_path.read_text(encoding="utf-8-sig", errors="replace")
 
         # read HTML
         all_text = html2text.html2text(html_text)
@@ -66,11 +109,19 @@ class HtmlReader(BaseReader):
         documents = [
             Document(
                 text=page.strip(),
-                metadata={"page_label": page_id + 1, **extra_info},
+                metadata={
+                    **({"page_label": page_id + 1} if self._page_break_pattern else {}),
+                    **extra_info,
+                },
             )
             for page_id, page in enumerate(pages)
         ]
 
+        if extra_info.get("sec_accession"):
+            documents.extend(
+                Document(text=section, metadata={**extra_info, "type": "table"})
+                for section in financial_table_sections(html_text)
+            )
         return documents
 
 

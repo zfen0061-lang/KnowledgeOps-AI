@@ -5,6 +5,7 @@ from ktem.app import BasePage
 from ktem.db.models import User, engine
 from ktem.pages.resources.user import create_user
 from sqlmodel import Session, select
+from theflow.settings import settings
 
 fetch_creds = """
 function() {
@@ -33,11 +34,15 @@ class LoginPage(BasePage):
 
     def on_building_ui(self):
         gr.Markdown(f"# Welcome to {self._app.app_name}!")
+        if not settings.KH_SSO_ENABLED:
+            return
         self.usn = gr.Textbox(label="Username", visible=False)
         self.pwd = gr.Textbox(label="Password", type="password", visible=False)
         self.btn_login = gr.Button("Login", visible=False)
 
     def on_register_events(self):
+        if not settings.KH_SSO_ENABLED:
+            return
         onSignIn = gr.on(
             triggers=[self.btn_login.click, self.pwd.submit],
             fn=self.login,
@@ -61,6 +66,17 @@ class LoginPage(BasePage):
         )
 
     def _on_app_created(self):
+        if not settings.KH_SSO_ENABLED:
+            from ktem.db.access import identity
+
+            def current_identity(request: gr.Request):
+                user = identity(request.username)
+                return user.user_id if user else None
+
+            on_sign_in = self._app.app.load(current_identity, outputs=self._app.user_id)
+            for callback in self._app.get_event("onSignIn"):
+                on_sign_in = on_sign_in.success(**callback)
+            return
         onSignIn = self._app.app.load(
             self.login,
             inputs=[self.usn, self.pwd],
@@ -76,6 +92,8 @@ class LoginPage(BasePage):
             onSignIn = onSignIn.success(**event)
 
     def on_subscribe_public_events(self):
+        if not settings.KH_SSO_ENABLED:
+            return
         self._app.subscribe_event(
             name="onSignOut",
             definition={

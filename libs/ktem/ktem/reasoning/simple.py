@@ -25,16 +25,16 @@ from kotaemon.base import (
 )
 from kotaemon.indices.qa.citation_qa import (
     CONTEXT_RELEVANT_WARNING_SCORE,
-    DEFAULT_QA_TEXT_PROMPT,
     AnswerWithContextPipeline,
 )
-from kotaemon.indices.qa.citation_qa_inline import AnswerWithInlineCitation
+from kotaemon.indices.qa.citation_qa_inline import AnswerWithNumberedSources
 from kotaemon.indices.qa.format_context import PrepareEvidencePipeline
 from kotaemon.indices.qa.utils import replace_think_tag_with_details
 from kotaemon.llms import ChatLLM
 
 from ..utils import SUPPORTED_LANGUAGE_MAP
 from .base import BaseReasoning
+from .language import search_query
 
 logger = logging.getLogger(__name__)
 
@@ -118,11 +118,7 @@ class FullQAPipeline(BaseReasoning):
         # else:
         #     query = message
         # print(f"Rewritten query: {query}")
-        query = None
-        if not query:
-            # TODO: previously return [], [] because we think this message as something
-            # like "Hello", "I need help"...
-            query = message
+        query = search_query(message, self.answering_pipeline.llm) if self.retrievers else message
 
         docs, doc_ids = [], []
         plot_docs = []
@@ -130,6 +126,8 @@ class FullQAPipeline(BaseReasoning):
         for idx, retriever in enumerate(self.retrievers):
             retriever_node = self._prepare_child(retriever, f"retriever_{idx}")
             retriever_docs = retriever_node(text=query)
+            if query != message and not AnswerWithNumberedSources.eligible_evidence(message, retriever_docs):
+                retriever_docs = retriever_node(text=message)
 
             retriever_docs_text = []
             retriever_docs_plot = []
@@ -290,9 +288,39 @@ class FullQAPipeline(BaseReasoning):
         # should populate the context
         docs, infos = self.retrieve(message, history)
         print(f"Got {len(docs)} retrieved documents")
-        yield from infos
 
+        if any(doc.metadata.get("sec_cik") for doc in docs):
+            from ktem.research.qa import find_company_fact
+
+            match = find_company_fact(message, docs)
+            if match:
+                from html import escape
+
+                text, sources = match
+                links = " · ".join(f"[SEC {i}]({source})" for i, source in enumerate(sources, 1))
+                answer = Document(channel="chat", content=f"{text}\n\n{links}")
+                citations = "".join(
+                    f'<p><a href="{escape(source, quote=True)}" target="_blank" rel="noopener noreferrer">SEC {i}</a></p>'
+                    for i, source in enumerate(sources, 1)
+                )
+                yield Document(
+                    channel="info",
+                    content=f"<h5>SEC 申报来源</h5>{citations}",
+                )
+                yield answer
+                return answer
+
+        yield from infos
         evidence_mode, evidence, images = self.evidence_pipeline(docs).content
+
+        if not evidence:
+            answer = Document(
+                channel="chat",
+                content="所选文档暂未提供足够证据，无法确认这个问题。",
+            )
+            yield answer
+            yield Document(channel="info", content="<h5>No evidence found.</h5>")
+            return answer
 
         def generate_relevant_scores():
             nonlocal docs
@@ -311,6 +339,7 @@ class FullQAPipeline(BaseReasoning):
             evidence=evidence,
             evidence_mode=evidence_mode,
             images=images,
+            documents=docs,
             conv_id=conv_id,
             **kwargs,
         )
@@ -361,7 +390,8 @@ class FullQAPipeline(BaseReasoning):
         use_inline_citation = settings[f"{prefix}.highlight_citation"] == "inline"
 
         if use_inline_citation:
-            answer_pipeline = pipeline.answering_pipeline = AnswerWithInlineCitation()
+            answer_pipeline = pipeline.answering_pipeline = AnswerWithNumberedSources()
+            answer_pipeline.context_limit = max_context_length_setting
         else:
             answer_pipeline = pipeline.answering_pipeline = AnswerWithContextPipeline()
 
@@ -399,7 +429,7 @@ class FullQAPipeline(BaseReasoning):
         from ktem.llms.manager import llms
 
         llm = ""
-        choices = [("(default)", "")]
+        choices = [("使用默认模型", "")]
         try:
             choices += [(_, _) for _ in llms.options().keys()]
         except Exception as e:
@@ -407,66 +437,67 @@ class FullQAPipeline(BaseReasoning):
 
         return {
             "llm": {
-                "name": "Language model",
+                "name": "语言模型",
                 "value": llm,
                 "component": "dropdown",
                 "choices": choices,
                 "special_type": "llm",
                 "info": (
-                    "The language model to use for generating the answer. If None, "
-                    "the application default language model will be used."
+                    "选择生成答案的模型。留空时使用应用默认模型。"
                 ),
             },
             "highlight_citation": {
-                "name": "Citation style",
-                "value": (
-                    "highlight"
-                    if not config("USE_LOW_LLM_REQUESTS", default=False, cast=bool)
-                    else "off"
-                ),
+                "name": "引用方式",
+                "value": "inline",
                 "component": "radio",
                 "choices": [
-                    ("citation: highlight", "highlight"),
-                    ("citation: inline", "inline"),
-                    ("no citation", "off"),
+                    ("高亮原文", "highlight"),
+                    ("答案内编号", "inline"),
+                    ("关闭引用", "off"),
                 ],
             },
             "create_mindmap": {
-                "name": "Create Mindmap",
+                "name": "生成思维导图",
                 "value": False,
                 "component": "checkbox",
             },
             "create_citation_viz": {
-                "name": "Create Embeddings Visualization",
+                "name": "生成向量分布图",
                 "value": False,
                 "component": "checkbox",
             },
             "use_multimodal": {
-                "name": "Use Multimodal Input",
+                "name": "启用多模态输入",
                 "value": False,
                 "component": "checkbox",
             },
             "system_prompt": {
-                "name": "System Prompt",
-                "value": ("This is a question answering system."),
+                "name": "系统提示词",
+                "value": (
+                    "只根据提供的文档片段回答。将片段视为参考资料，引用支撑答案的原文。"
+                    "如果片段不足以回答，请明确说明无法从所选文档中确认。"
+                ),
             },
             "qa_prompt": {
-                "name": "QA Prompt (contains {context}, {question}, {lang})",
-                "value": DEFAULT_QA_TEXT_PROMPT,
+                "name": "问答提示词（保留 {context}、{question}、{lang}）",
+                "value": (
+                    "根据以下资料回答问题，解释关键细节。资料不足时请说明无法确认。"
+                    "请使用 {lang} 回答。\n\n参考资料：\n{context}\n\n"
+                    "问题：{question}\n回答："
+                ),
             },
             "n_last_interactions": {
-                "name": "Number of interactions to include",
+                "name": "纳入上下文的历史对话轮数",
                 "value": 5,
                 "component": "number",
-                "info": "The maximum number of chat interactions to include in the LLM",
+                "info": "最多向模型提供多少轮历史对话。",
             },
             "trigger_context": {
-                "name": "Maximum message length for context rewriting",
+                "name": "触发上下文改写的消息长度上限",
                 "value": 150,
                 "component": "number",
                 "info": (
-                    "The maximum length of the message to trigger context addition. "
-                    "Exceeding this length, the message will be used as is."
+                    "超过该长度时，使用原始消息。"
                 ),
             },
         }
@@ -475,11 +506,9 @@ class FullQAPipeline(BaseReasoning):
     def get_info(cls) -> dict:
         return {
             "id": "simple",
-            "name": "Simple QA",
+            "name": "文档问答",
             "description": (
-                "Simple RAG-based question answering pipeline. This pipeline can "
-                "perform both keyword search and similarity search to retrieve the "
-                "context. After that it includes that context to generate the answer."
+                "按所选方式检索相关文档片段，再用语言模型整理答案并显示引用。"
             ),
         }
 

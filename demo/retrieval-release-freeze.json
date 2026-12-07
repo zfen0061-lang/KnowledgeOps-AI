@@ -1,0 +1,17 @@
+{
+  "selection_split": "tuning",
+  "selection_rule": "Maximize Recall@5, then MRR@5. When tied, retain the incumbent if it uses less time and complexity.",
+  "selected": {
+    "dense": "dense",
+    "fulltext": "fulltext-metric-title",
+    "hybrid": "hybrid-0.35",
+    "hybrid_rerank": "hybrid-rerank-0.65"
+  },
+  "compare": [
+    "fulltext-metric-title",
+    "hybrid-0.35",
+    "hybrid-1.0",
+    "hybrid-metric-title",
+    "hybrid-rerank-0.35"
+  ]
+}

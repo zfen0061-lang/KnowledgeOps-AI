@@ -53,6 +53,11 @@ class LLMManager:
                 if item.default:
                     self._default = item.name
 
+        for name, entry in getattr(flowsettings, "KH_ENV_LLMS", {}).items():
+            self._models[name] = deserialize(entry["spec"], safe=False)
+            if entry.get("default"):
+                self._default = name
+
     def load_vendors(self):
         from kotaemon.llms import (
             AzureChatOpenAI,

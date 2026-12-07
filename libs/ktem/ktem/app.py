@@ -61,7 +61,7 @@ class BaseApp:
         with (dir_assets / "js" / "svg-pan-zoom.min.js").open() as fi:
             self._svg_js = fi.read()
 
-        self._favicon = str(dir_assets / "img" / "favicon.svg")
+        self._favicon = str(dir_assets / "img" / "knowledgeops.svg")
 
         self.default_settings = SettingGroup(
             application=BaseSettingGroup(settings=settings.SETTINGS_APP),
@@ -237,17 +237,24 @@ class BaseApp:
 
     def register_events(self):
         """Register all events"""
+        self.admin_event_ids = set()
         self.on_register_events()
         for value in self.__dict__.values():
             if isinstance(value, BasePage):
+                before = set(self.app.fns)
                 value.register_events()
+                if getattr(value, "admin_only", False):
+                    self.admin_event_ids.update(set(self.app.fns) - before)
 
     def on_app_created(self):
         """Execute on app created callbacks"""
         self._on_app_created()
         for value in self.__dict__.values():
             if isinstance(value, BasePage):
+                before = set(self.app.fns)
                 value.on_app_created()
+                if getattr(value, "admin_only", False):
+                    self.admin_event_ids.update(set(self.app.fns) - before)
 
 
 class BasePage:

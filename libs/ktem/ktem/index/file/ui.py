@@ -174,13 +174,13 @@ class DirectoryUpload(BasePage):
             self.path = gr.Textbox(
                 placeholder="Directory path...", lines=1, max_lines=1, container=False
             )
-            with gr.Accordion("Advanced indexing options", open=False):
+            with gr.Accordion("高级索引选项", open=False):
                 with gr.Row():
                     self.reindex = gr.Checkbox(
                         value=False, label="Force reindex file", container=False
                     )
 
-            self.upload_button = gr.Button("Upload and Index")
+            self.upload_button = gr.Button("上传并建立索引")
 
 
 class FileIndexPage(BasePage):
@@ -353,7 +353,7 @@ class FileIndexPage(BasePage):
         with gr.Row():
             with gr.Column(scale=1):
                 with gr.Column() as self.upload:
-                    with gr.Tab("Upload Files"):
+                    with gr.Tab("上传文件"):
                         self.files = File(
                             file_types=self._supported_file_types,
                             file_count="multiple",
@@ -365,26 +365,26 @@ class FileIndexPage(BasePage):
                         if msg:
                             gr.Markdown(msg)
 
-                    with gr.Tab("Use Web Links"):
+                    with gr.Tab("导入网页链接"):
                         self.urls = gr.Textbox(
                             label="Input web URLs",
                             lines=8,
                         )
                         gr.Markdown("(separated by new line)")
 
-                    with gr.Accordion("Advanced indexing options", open=False):
+                    with gr.Accordion("高级索引选项", open=False):
                         with gr.Row():
                             self.reindex = gr.Checkbox(
                                 value=False, label="Force reindex file", container=False
                             )
 
                     self.upload_button = gr.Button(
-                        "Upload and Index", variant="primary"
+                        "上传并建立索引", variant="primary"
                     )
 
             with gr.Column(scale=4):
                 with gr.Column(visible=False) as self.upload_progress_panel:
-                    gr.Markdown("## Upload Progress")
+                    gr.Markdown("## 上传进度")
                     with gr.Row():
                         self.upload_result = gr.Textbox(
                             lines=1, max_lines=20, label="Upload result"
@@ -468,9 +468,10 @@ class FileIndexPage(BasePage):
             return "", ""
 
         Index = self._index._resources["Index"]
+        Source = self._index._resources["Source"]
         with Session(engine) as session:
             matches = session.execute(
-                select(Index).where(
+                select(Index).join(Source, Index.source_id == Source.id).where(
                     Index.source_id == file_id,
                     Index.relation_type == "document",
                 )
@@ -554,9 +555,10 @@ class FileIndexPage(BasePage):
                     self._index._resources["Source"].id == file_id
                 )
             ).first()
-            if source:
-                file_name = source[0].name
-                session.delete(source[0])
+            if not source:
+                raise gr.Error("没有可删除的文档。")
+            file_name = source[0].name
+            session.delete(source[0])
 
             vs_ids, ds_ids = [], []
             index = session.execute(
@@ -587,6 +589,8 @@ class FileIndexPage(BasePage):
         )
 
     def download_single_file(self, is_zipped_state, file_id):
+        if flowsettings.KH_FEATURE_USER_MANAGEMENT:
+            raise gr.Error("共享部署不提供全局缓存导出。")
         with Session(engine) as session:
             source = session.execute(
                 select(self._index._resources["Source"]).where(
@@ -623,6 +627,8 @@ class FileIndexPage(BasePage):
         return not is_zipped_state, new_button
 
     def download_single_file_simple(self, is_zipped_state, file_html, file_id):
+        if flowsettings.KH_FEATURE_USER_MANAGEMENT:
+            raise gr.Error("共享部署不提供全局缓存导出。")
         with Session(engine) as session:
             source = session.execute(
                 select(self._index._resources["Source"]).where(
@@ -651,7 +657,7 @@ class FileIndexPage(BasePage):
         return not is_zipped_state, new_button
 
     def download_all_files(self):
-        if self._index.config.get("private", False):
+        if flowsettings.KH_FEATURE_USER_MANAGEMENT or self._index.config.get("private", False):
             raise gr.Error("This feature is not available for private collection.")
 
         zip_files = []
@@ -1759,8 +1765,8 @@ class FileSelector(BasePage):
         self.mode = gr.Radio(
             value=default_mode,
             choices=[
-                ("Search All", "all"),
-                ("Search In File(s)", "select"),
+                ("搜索全部文档", "all"),
+                ("搜索所选文档", "select"),
             ],
             container=False,
         )
@@ -1804,9 +1810,6 @@ class FileSelector(BasePage):
 
         if mode == "disabled":
             return []
-        elif mode == "select":
-            return selected
-
         file_ids = []
         with Session(engine) as session:
             statement = select(self._index._resources["Source"].id)
@@ -1818,6 +1821,12 @@ class FileSelector(BasePage):
             for (id,) in results:
                 file_ids.append(id)
 
+        if mode == "select":
+            available = set(file_ids)
+            expanded = []
+            for value in selected or []:
+                expanded.extend(json.loads(value) if value.startswith("[") else [value])
+            return list(dict.fromkeys(file_id for file_id in expanded if file_id in available))
         return file_ids
 
     def load_files(self, selected_files, user_id):

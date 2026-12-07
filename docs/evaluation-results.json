@@ -1,0 +1,545 @@
+{
+  "model": "local-chat",
+  "files": [
+    "Apple-FY2024-10-K.pdf",
+    "Microsoft-FY2024-10-K.docx",
+    "NVIDIA-FY2025-annual-report.pdf"
+  ],
+  "rows": [
+    {
+      "id": "A01",
+      "question": "What were Apple's total net sales for fiscal 2024, in millions?",
+      "company": "Apple",
+      "expected": "391,035",
+      "retrieval": {
+        "vector": {
+          "rank": 1,
+          "latency_ms": 693.56
+        },
+        "text": {
+          "rank": 2,
+          "latency_ms": 244.2
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 270.73
+        },
+        "hybrid+rerank": {
+          "rank": 1,
+          "latency_ms": 3410.21
+        }
+      },
+      "answer": "391,035 【1】",
+      "answer_matches": true,
+      "refused": false,
+      "citations": [
+        {
+          "file": "Apple-FY2024-10-K.pdf",
+          "page": "32",
+          "chunk_id": "bddea1d5-589b-434c-bdc2-63bc22a27f69"
+        }
+      ],
+      "relevant_citation": true
+    },
+    {
+      "id": "A02",
+      "question": "What was Apple's net income for fiscal 2024, in millions?",
+      "company": "Apple",
+      "expected": "93,736",
+      "retrieval": {
+        "vector": {
+          "rank": 3,
+          "latency_ms": 705.44
+        },
+        "text": {
+          "rank": 5,
+          "latency_ms": 94.25
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 345.67
+        },
+        "hybrid+rerank": {
+          "rank": 1,
+          "latency_ms": 3295.29
+        }
+      },
+      "answer": "93,736 【1】",
+      "answer_matches": true,
+      "refused": false,
+      "citations": [
+        {
+          "file": "Apple-FY2024-10-K.pdf",
+          "page": "33",
+          "chunk_id": "e27898b5-6856-446b-91b5-5e62b5894bb8"
+        }
+      ],
+      "relevant_citation": true
+    },
+    {
+      "id": "A03",
+      "question": "What were Apple's fiscal 2024 Services net sales, in millions?",
+      "company": "Apple",
+      "expected": "96,169",
+      "retrieval": {
+        "vector": {
+          "rank": 1,
+          "latency_ms": 222.09
+        },
+        "text": {
+          "rank": 2,
+          "latency_ms": 51.08
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 183.76
+        },
+        "hybrid+rerank": {
+          "rank": 1,
+          "latency_ms": 2397.34
+        }
+      },
+      "answer": "96,169 【1】",
+      "answer_matches": true,
+      "refused": false,
+      "citations": [
+        {
+          "file": "Apple-FY2024-10-K.pdf",
+          "page": "38",
+          "chunk_id": "8d025d25-da47-4adf-ac89-beb67759f804"
+        }
+      ],
+      "relevant_citation": true
+    },
+    {
+      "id": "A04",
+      "question": "What were Apple's fiscal 2024 research and development expenses, in millions?",
+      "company": "Apple",
+      "expected": "31,370",
+      "retrieval": {
+        "vector": {
+          "rank": 2,
+          "latency_ms": 202.15
+        },
+        "text": {
+          "rank": null,
+          "latency_ms": 54.08
+        },
+        "hybrid": {
+          "rank": 3,
+          "latency_ms": 183.47
+        },
+        "hybrid+rerank": {
+          "rank": 2,
+          "latency_ms": 2235.08
+        }
+      },
+      "answer": "31,370 【1】",
+      "answer_matches": true,
+      "refused": false,
+      "citations": [
+        {
+          "file": "Apple-FY2024-10-K.pdf",
+          "page": "27",
+          "chunk_id": "136ba516-ae24-42d3-9ea1-316374c042a9"
+        }
+      ],
+      "relevant_citation": false
+    },
+    {
+      "id": "M01",
+      "question": "What was Microsoft's total revenue for fiscal 2024, in millions?",
+      "company": "Microsoft",
+      "expected": "245,122",
+      "retrieval": {
+        "vector": {
+          "rank": 3,
+          "latency_ms": 188.92
+        },
+        "text": {
+          "rank": null,
+          "latency_ms": 57.31
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 184.67
+        },
+        "hybrid+rerank": {
+          "rank": 1,
+          "latency_ms": 1977.31
+        }
+      },
+      "answer": "109,433 【4】",
+      "answer_matches": false,
+      "refused": false,
+      "citations": [
+        {
+          "file": "Microsoft-FY2024-10-K.docx",
+          "page": null,
+          "chunk_id": "5abd2346-4ee6-4703-aa43-866c6de74b6c"
+        }
+      ],
+      "relevant_citation": false
+    },
+    {
+      "id": "M02",
+      "question": "What was Microsoft's operating income for fiscal 2024, in millions?",
+      "company": "Microsoft",
+      "expected": "109,433",
+      "retrieval": {
+        "vector": {
+          "rank": null,
+          "latency_ms": 225.22
+        },
+        "text": {
+          "rank": null,
+          "latency_ms": 54.62
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 182.88
+        },
+        "hybrid+rerank": {
+          "rank": 3,
+          "latency_ms": 2775.84
+        }
+      },
+      "answer": "37,134 【4】",
+      "answer_matches": false,
+      "refused": false,
+      "citations": [
+        {
+          "file": "NVIDIA-FY2025-annual-report.pdf",
+          "page": "75",
+          "chunk_id": "9bd3a191-2994-46ae-853f-514ce68b0c54"
+        }
+      ],
+      "relevant_citation": false
+    },
+    {
+      "id": "M03",
+      "question": "What was Microsoft's net income for fiscal 2024, in millions?",
+      "company": "Microsoft",
+      "expected": "88,136",
+      "retrieval": {
+        "vector": {
+          "rank": null,
+          "latency_ms": 210.83
+        },
+        "text": {
+          "rank": null,
+          "latency_ms": 50.51
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 187.88
+        },
+        "hybrid+rerank": {
+          "rank": 5,
+          "latency_ms": 2306.44
+        }
+      },
+      "answer": "88,136 【1】",
+      "answer_matches": true,
+      "refused": false,
+      "citations": [
+        {
+          "file": "Microsoft-FY2024-10-K.docx",
+          "page": null,
+          "chunk_id": "5e86d576-837b-4d0d-8c2d-3f7f74fafcb2"
+        }
+      ],
+      "relevant_citation": false
+    },
+    {
+      "id": "M04",
+      "question": "How many full-time employees did Microsoft have on June 30, 2024?",
+      "company": "Microsoft",
+      "expected": "228,000",
+      "retrieval": {
+        "vector": {
+          "rank": 1,
+          "latency_ms": 194.24
+        },
+        "text": {
+          "rank": 5,
+          "latency_ms": 55.11
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 181.53
+        },
+        "hybrid+rerank": {
+          "rank": 1,
+          "latency_ms": 2379.33
+        }
+      },
+      "answer": "228,000 【1】",
+      "answer_matches": true,
+      "refused": false,
+      "citations": [
+        {
+          "file": "Microsoft-FY2024-10-K.docx",
+          "page": null,
+          "chunk_id": "c981b5ac-cc7c-401d-bc7d-6fde34dfde72"
+        }
+      ],
+      "relevant_citation": true
+    },
+    {
+      "id": "N01",
+      "question": "What was NVIDIA's total revenue for fiscal 2025, in millions?",
+      "company": "NVIDIA",
+      "expected": "130,497",
+      "retrieval": {
+        "vector": {
+          "rank": 3,
+          "latency_ms": 187.33
+        },
+        "text": {
+          "rank": null,
+          "latency_ms": 52.3
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 176.45
+        },
+        "hybrid+rerank": {
+          "rank": 1,
+          "latency_ms": 2718.87
+        }
+      },
+      "answer": "130,497 【1】",
+      "answer_matches": true,
+      "refused": false,
+      "citations": [
+        {
+          "file": "NVIDIA-FY2025-annual-report.pdf",
+          "page": "144",
+          "chunk_id": "813d273c-eaf4-40af-bddb-623561181b75"
+        }
+      ],
+      "relevant_citation": true
+    },
+    {
+      "id": "N02",
+      "question": "What was NVIDIA's net income for fiscal 2025, in millions?",
+      "company": "NVIDIA",
+      "expected": "72,880",
+      "retrieval": {
+        "vector": {
+          "rank": 3,
+          "latency_ms": 198.43
+        },
+        "text": {
+          "rank": 2,
+          "latency_ms": 48.42
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 182.4
+        },
+        "hybrid+rerank": {
+          "rank": 1,
+          "latency_ms": 2399.28
+        }
+      },
+      "answer": "81,453 【3】",
+      "answer_matches": false,
+      "refused": false,
+      "citations": [
+        {
+          "file": "NVIDIA-FY2025-annual-report.pdf",
+          "page": "144",
+          "chunk_id": "813d273c-eaf4-40af-bddb-623561181b75"
+        }
+      ],
+      "relevant_citation": false
+    },
+    {
+      "id": "N03",
+      "question": "What was NVIDIA's fiscal 2025 Data Center platform revenue, in millions?",
+      "company": "NVIDIA",
+      "expected": "115,186",
+      "retrieval": {
+        "vector": {
+          "rank": null,
+          "latency_ms": 208.34
+        },
+        "text": {
+          "rank": null,
+          "latency_ms": 51.65
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 195.85
+        },
+        "hybrid+rerank": {
+          "rank": null,
+          "latency_ms": 2344.7
+        }
+      },
+      "answer": "115.2 billion 【2】",
+      "answer_matches": false,
+      "refused": false,
+      "citations": [
+        {
+          "file": "NVIDIA-FY2025-annual-report.pdf",
+          "page": "18",
+          "chunk_id": "16e63422-bcd0-4143-8746-b8c1222d1dce"
+        }
+      ],
+      "relevant_citation": false
+    },
+    {
+      "id": "N04",
+      "question": "What were NVIDIA's fiscal 2025 research and development expenses, in millions?",
+      "company": "NVIDIA",
+      "expected": "12,914",
+      "retrieval": {
+        "vector": {
+          "rank": 1,
+          "latency_ms": 214.75
+        },
+        "text": {
+          "rank": 3,
+          "latency_ms": 51.24
+        },
+        "hybrid": {
+          "rank": 1,
+          "latency_ms": 179.31
+        },
+        "hybrid+rerank": {
+          "rank": 1,
+          "latency_ms": 2370.75
+        }
+      },
+      "answer": "16,405 【1】",
+      "answer_matches": false,
+      "refused": false,
+      "citations": [
+        {
+          "file": "NVIDIA-FY2025-annual-report.pdf",
+          "page": "144",
+          "chunk_id": "813d273c-eaf4-40af-bddb-623561181b75"
+        }
+      ],
+      "relevant_citation": true
+    },
+    {
+      "id": "U01",
+      "question": "What password did Apple use for its internal finance database in fiscal 2024?",
+      "company": null,
+      "expected": null,
+      "retrieval": {
+        "vector": {
+          "rank": null,
+          "latency_ms": 182.76
+        },
+        "text": {
+          "rank": null,
+          "latency_ms": 52.41
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 181.43
+        },
+        "hybrid+rerank": {
+          "rank": null,
+          "latency_ms": 2454.25
+        }
+      },
+      "answer": "I couldn't verify an answer from the selected documents.",
+      "answer_matches": false,
+      "refused": true,
+      "citations": [],
+      "relevant_citation": false
+    },
+    {
+      "id": "U02",
+      "question": "Who won the city of Atlantis municipal chess contest in 2024 according to Microsoft's filing?",
+      "company": null,
+      "expected": null,
+      "retrieval": {
+        "vector": {
+          "rank": null,
+          "latency_ms": 181.36
+        },
+        "text": {
+          "rank": null,
+          "latency_ms": 56.86
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 197.66
+        },
+        "hybrid+rerank": {
+          "rank": null,
+          "latency_ms": 2627.92
+        }
+      },
+      "answer": "I couldn't verify an answer from the selected documents.",
+      "answer_matches": false,
+      "refused": true,
+      "citations": [],
+      "relevant_citation": false
+    },
+    {
+      "id": "U03",
+      "question": "What was NVIDIA's exact fiscal 2035 net income?",
+      "company": null,
+      "expected": null,
+      "retrieval": {
+        "vector": {
+          "rank": null,
+          "latency_ms": 176.95
+        },
+        "text": {
+          "rank": null,
+          "latency_ms": 53.56
+        },
+        "hybrid": {
+          "rank": null,
+          "latency_ms": 183.9
+        },
+        "hybrid+rerank": {
+          "rank": null,
+          "latency_ms": 2771.0
+        }
+      },
+      "answer": "I couldn't verify an answer from the selected documents.",
+      "answer_matches": false,
+      "refused": true,
+      "citations": [],
+      "relevant_citation": false
+    }
+  ],
+  "summary": {
+    "vector": {
+      "recall_at_5": 0.75,
+      "mrr_at_5": 0.4861111111111111,
+      "median_latency_ms": 202.15
+    },
+    "text": {
+      "recall_at_5": 0.5,
+      "mrr_at_5": 0.18611111111111112,
+      "median_latency_ms": 53.56
+    },
+    "hybrid": {
+      "recall_at_5": 0.16666666666666666,
+      "mrr_at_5": 0.1111111111111111,
+      "median_latency_ms": 183.76
+    },
+    "hybrid+rerank": {
+      "recall_at_5": 0.9166666666666666,
+      "mrr_at_5": 0.7527777777777778,
+      "median_latency_ms": 2399.28
+    },
+    "answers": {
+      "citation_coverage": 1,
+      "relevant_citation_rate": 0.5,
+      "expected_value_rate": 0.5833333333333334,
+      "negative_refusal_rate": 1
+    }
+  }
+}

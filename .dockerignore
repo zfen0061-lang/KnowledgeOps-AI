@@ -1,5 +1,10 @@
 .github/
 .git/
+.env
+.env.*
+!.env.example
+.venv/
+demo/downloads/
 .mypy_cache/
 __pycache__/
 ktem_app_data/

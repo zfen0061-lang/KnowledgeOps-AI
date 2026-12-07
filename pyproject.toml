@@ -19,7 +19,9 @@ requires-python = ">= 3.10"
 description = "Kotaemon App"
 dependencies = [
     "kotaemon[all]",
-    "ktem"
+    "ktem",
+    "alembic>=1.14,<2",
+    "pymysql[rsa]>=1.1,<2",
 ]
 authors = [
     { name = "@trducng", email = "john@cinnamon.is" },

@@ -153,6 +153,11 @@ class OpenAIEmbeddings(BaseOpenAIEmbeddings):
         required=True,
     )
 
+    def _get_api_key(self):
+        from decouple import config
+
+        return self.api_key or config("OPENAI_API_KEY", default=None)
+
     def prepare_client(self, async_version: bool = False):
         """Get the OpenAI client
 
@@ -160,7 +165,7 @@ class OpenAIEmbeddings(BaseOpenAIEmbeddings):
             async_version (bool): Whether to get the async version of the client
         """
         params = {
-            "api_key": self.api_key,
+            "api_key": self._get_api_key(),
             "organization": self.organization,
             "base_url": self.base_url,
             "timeout": self.timeout,

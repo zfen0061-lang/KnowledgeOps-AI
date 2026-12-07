@@ -16,7 +16,7 @@ class BaseEmbeddingTable(Base):
 
     __abstract__ = True
 
-    name = Column(String, primary_key=True, unique=True)
+    name = Column(String(255), primary_key=True)
     spec = Column(JSON, default={})
     default = Column(Boolean, default=False)
 

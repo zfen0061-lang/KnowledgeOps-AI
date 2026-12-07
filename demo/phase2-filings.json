@@ -1,0 +1,20 @@
+[
+  {
+    "cik": 1045810,
+    "company": "NVIDIA CORP",
+    "form": "10-K",
+    "filed": "2026-02-25",
+    "period": "2026-01-25",
+    "accession": "0001045810-26-000021",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+  },
+  {
+    "cik": 1045810,
+    "company": "NVIDIA CORP",
+    "form": "10-Q",
+    "filed": "2026-08-26",
+    "period": "2026-07-26",
+    "accession": "0001045810-26-000075",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm"
+  }
+]

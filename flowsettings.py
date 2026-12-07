@@ -15,6 +15,7 @@ this_dir = Path(this_file).parent
 
 # change this if your app use a different name
 KH_PACKAGE_NAME = "kotaemon_app"
+KH_APP_NAME = "KnowledgeOps AI"
 
 KH_APP_VERSION = config("KH_APP_VERSION", None)
 if not KH_APP_VERSION:
@@ -26,13 +27,22 @@ if not KH_APP_VERSION:
         KH_APP_VERSION = "local"
 
 KH_GRADIO_SHARE = config("KH_GRADIO_SHARE", default=False, cast=bool)
-KH_ENABLE_FIRST_SETUP = config("KH_ENABLE_FIRST_SETUP", default=True, cast=bool)
-KH_DEMO_MODE = config("KH_DEMO_MODE", default=False, cast=bool)
+KH_ENABLE_FIRST_SETUP = config("KH_ENABLE_FIRST_SETUP", default=False, cast=bool)
+KH_ACCESS_MODE = config("KH_ACCESS_MODE", default="multiuser").strip().lower()
+if KH_ACCESS_MODE not in {"local", "public_demo", "multiuser"}:
+    raise ValueError("KH_ACCESS_MODE must be local, public_demo or multiuser.")
+KH_DEMO_MODE = KH_ACCESS_MODE == "public_demo"
+KH_PUBLIC_DEMO_OWNER = config("KH_PUBLIC_DEMO_OWNER", default="default")
 KH_OLLAMA_URL = config("KH_OLLAMA_URL", default="http://localhost:11434/v1/")
 
 # App can be ran from anywhere and it's not trivial to decide where to store app data.
 # So let's use the same directory as the flowsetting.py file.
-KH_APP_DATA_DIR = this_dir / "ktem_app_data"
+KH_APP_DATA_DIR = Path(
+    config(
+        "KH_DEMO_DATA_DIR" if KH_DEMO_MODE else "KH_APP_DATA_DIR",
+        default=str(this_dir / "ktem_app_data" / ("public-demo" if KH_DEMO_MODE else "platform")),
+    )
+).resolve()
 KH_APP_DATA_EXISTS = KH_APP_DATA_DIR.exists()
 KH_APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -59,8 +69,11 @@ KH_ZIP_INPUT_DIR.mkdir(parents=True, exist_ok=True)
 # HF models can be big, let's store them in the app data directory so that it's easier
 # for users to manage their storage.
 # ref: https://huggingface.co/docs/huggingface_hub/en/guides/manage-cache
-os.environ["HF_HOME"] = str(KH_APP_DATA_DIR / "huggingface")
-os.environ["HF_HUB_CACHE"] = str(KH_APP_DATA_DIR / "huggingface")
+os.environ.setdefault("HF_HOME", str(KH_APP_DATA_DIR / "huggingface"))
+os.environ.setdefault("HF_HUB_CACHE", str(KH_APP_DATA_DIR / "huggingface"))
+os.environ.setdefault("FASTEMBED_CACHE_PATH", str(this_dir / "ktem_app_data" / "fastembed"))
+os.environ.setdefault("MPLCONFIGDIR", str(KH_APP_DATA_DIR / "matplotlib"))
+os.environ.setdefault("TIKTOKEN_CACHE_DIR", str(this_dir / "ktem_app_data" / "tokenizer"))
 
 # doc directory
 KH_DOC_DIR = this_dir / "docs"
@@ -71,18 +84,35 @@ KH_SSO_ENABLED = config("KH_SSO_ENABLED", default=False, cast=bool)
 KH_FEATURE_CHAT_SUGGESTION = config(
     "KH_FEATURE_CHAT_SUGGESTION", default=False, cast=bool
 )
-KH_FEATURE_USER_MANAGEMENT = config(
-    "KH_FEATURE_USER_MANAGEMENT", default=True, cast=bool
-)
-KH_USER_CAN_SEE_PUBLIC = None
+KH_FEATURE_USER_MANAGEMENT = KH_ACCESS_MODE == "multiuser"
+KH_USER_CAN_SEE_PUBLIC = False
 KH_FEATURE_USER_MANAGEMENT_ADMIN = str(
     config("KH_FEATURE_USER_MANAGEMENT_ADMIN", default="admin")
 )
 KH_FEATURE_USER_MANAGEMENT_PASSWORD = str(
-    config("KH_FEATURE_USER_MANAGEMENT_PASSWORD", default="admin")
+    config("KH_FEATURE_USER_MANAGEMENT_PASSWORD", default="")
 )
-KH_ENABLE_ALEMBIC = False
-KH_DATABASE = f"sqlite:///{KH_USER_DATA_DIR / 'sql.db'}"
+KH_DATABASE_BACKEND = config("KH_DATABASE_BACKEND", default="mysql").strip().lower()
+if KH_DATABASE_BACKEND not in {"mysql", "sqlite"}:
+    raise ValueError("KH_DATABASE_BACKEND must be mysql or sqlite.")
+KH_ENABLE_ALEMBIC = KH_DATABASE_BACKEND == "mysql"
+if KH_DEMO_MODE:
+    if KH_DATABASE_BACKEND != "mysql":
+        raise ValueError("Public demo mode requires a separate MySQL database.")
+    KH_DATABASE = config("DEMO_DATABASE_URL", default="").strip()
+    if not KH_DATABASE:
+        raise ValueError("Configure a separate DEMO_DATABASE_URL for the public demo.")
+    from sqlalchemy.engine import make_url
+
+    normal_database = config("DATABASE_URL", default="").strip()
+    normal_data = Path(config("KH_APP_DATA_DIR", default=str(this_dir / "ktem_app_data" / "platform"))).resolve()
+    if (normal_database and make_url(KH_DATABASE).database == make_url(normal_database).database) or KH_APP_DATA_DIR == normal_data:
+        raise ValueError("Public demo requires a separate MySQL schema and application data directory.")
+else:
+    KH_DATABASE = (
+        config("DATABASE_URL", default="").strip()
+        if KH_ENABLE_ALEMBIC else f"sqlite:///{KH_USER_DATA_DIR / 'sql.db'}"
+    )
 KH_FILESTORAGE_PATH = str(KH_USER_DATA_DIR / "files")
 KH_WEB_SEARCH_BACKEND = (
     "kotaemon.indices.retrievers.tavily_web_search.WebSearch"
@@ -92,9 +122,20 @@ KH_WEB_SEARCH_BACKEND = (
 KH_DOCSTORE = {
     # "__type__": "kotaemon.storages.ElasticsearchDocumentStore",
     # "__type__": "kotaemon.storages.SimpleFileDocumentStore",
-    "__type__": "kotaemon.storages.LanceDBDocumentStore",
+    "__type__": config(
+        "KH_DOCSTORE_TYPE",
+        default=(
+            "kotaemon.storages.docstores.mysql_fulltext.MySQLFullTextDocumentStore"
+            if KH_ENABLE_ALEMBIC else
+            "kotaemon.storages.docstores.sqlite_fts.SQLiteFTSDocumentStore"
+            if os.name == "nt" else "kotaemon.storages.LanceDBDocumentStore"
+        ),
+    ),
     "path": str(KH_USER_DATA_DIR / "docstore"),
 }
+if KH_ENABLE_ALEMBIC:
+    KH_DOCSTORE.pop("path")
+    KH_DOCSTORE["parser"] = config("MYSQL_FULLTEXT_PARSER", default="standard")
 KH_VECTORSTORE = {
     # "__type__": "kotaemon.storages.LanceDBVectorStore",
     "__type__": "kotaemon.storages.ChromaVectorStore",
@@ -105,6 +146,47 @@ KH_VECTORSTORE = {
 KH_LLMS = {}
 KH_EMBEDDINGS = {}
 KH_RERANKINGS = {}
+KH_ENV_LLMS = {}
+OPENAI_API_KEY = config("OPENAI_API_KEY", default="").strip()
+IS_OPENAI_DEFAULT = bool(OPENAI_API_KEY and OPENAI_API_KEY != "<YOUR_OPENAI_KEY>")
+OPENAI_API_BASE = config("OPENAI_API_BASE", default="") or "https://api.openai.com/v1"
+
+if config("DEEPSEEK_API_KEY", default=""):
+    KH_ENV_LLMS["deepseek"] = {
+        "spec": {
+            "__type__": "kotaemon.llms.chats.openai.DeepSeekChat",
+            "base_url": config("DEEPSEEK_BASE_URL", default="https://api.deepseek.com"),
+            "model": config("DEEPSEEK_MODEL", default="deepseek-flash"),
+            "timeout": 90,
+            "max_tokens": 2048,
+        },
+        "default": True,
+    }
+
+if IS_OPENAI_DEFAULT:
+    KH_ENV_LLMS["openai"] = {
+        "spec": {
+            "__type__": "kotaemon.llms.chats.openai.EnvironmentChatOpenAI",
+            "base_url": OPENAI_API_BASE,
+            "model": config("OPENAI_CHAT_MODEL", default="gpt-4o-mini"),
+            "timeout": 60,
+        },
+        "default": "deepseek" not in KH_ENV_LLMS,
+    }
+
+if config("LOCAL_CHAT_BASE_URL", default=""):
+    KH_ENV_LLMS["local-chat"] = {
+        "spec": {
+            "__type__": "kotaemon.llms.ChatOpenAI",
+            "base_url": config("LOCAL_CHAT_BASE_URL"),
+            "model": config("LOCAL_CHAT_MODEL", default="qwen2.5-1.5b-instruct"),
+            "api_key": "local",
+            "temperature": 0,
+            "max_tokens": 512,
+            "timeout": 120,
+        },
+        "default": not KH_ENV_LLMS,
+    }
 
 # populate options from config
 if config("AZURE_OPENAI_API_KEY", default="") and config(
@@ -140,29 +222,14 @@ if config("AZURE_OPENAI_API_KEY", default="") and config(
             "default": False,
         }
 
-OPENAI_DEFAULT = "<YOUR_OPENAI_KEY>"
-OPENAI_API_KEY = config("OPENAI_API_KEY", default=OPENAI_DEFAULT)
 GOOGLE_API_KEY = config("GOOGLE_API_KEY", default="your-key")
-IS_OPENAI_DEFAULT = len(OPENAI_API_KEY) > 0 and OPENAI_API_KEY != OPENAI_DEFAULT
 
-if OPENAI_API_KEY:
-    KH_LLMS["openai"] = {
-        "spec": {
-            "__type__": "kotaemon.llms.ChatOpenAI",
-            "temperature": 0,
-            "base_url": config("OPENAI_API_BASE", default="")
-            or "https://api.openai.com/v1",
-            "api_key": OPENAI_API_KEY,
-            "model": config("OPENAI_CHAT_MODEL", default="gpt-4o-mini"),
-            "timeout": 20,
-        },
-        "default": IS_OPENAI_DEFAULT,
-    }
+if IS_OPENAI_DEFAULT:
     KH_EMBEDDINGS["openai"] = {
         "spec": {
             "__type__": "kotaemon.embeddings.OpenAIEmbeddings",
-            "base_url": config("OPENAI_API_BASE", default="https://api.openai.com/v1"),
-            "api_key": OPENAI_API_KEY,
+            "base_url": OPENAI_API_BASE,
+            "api_key": "",
             "model": config(
                 "OPENAI_EMBEDDINGS_MODEL", default="text-embedding-3-large"
             ),
@@ -288,7 +355,7 @@ KH_EMBEDDINGS["google"] = {
         "model": "models/text-embedding-004",
         "google_api_key": GOOGLE_API_KEY,
     },
-    "default": not IS_OPENAI_DEFAULT,
+    "default": False,
 }
 KH_EMBEDDINGS["mistral"] = {
     "spec": {
@@ -306,6 +373,18 @@ KH_EMBEDDINGS["mistral"] = {
 #     "default": False,
 # }
 
+if config("KNOWLEDGEOPS_EMBEDDING_PROVIDER", default="fastembed") == "fastembed":
+    for entry in KH_EMBEDDINGS.values():
+        entry["default"] = False
+    KH_EMBEDDINGS["fast_embed"] = {
+        "spec": {
+            "__type__": "kotaemon.embeddings.FastEmbedEmbeddings",
+            "model_name": config("FASTEMBED_MODEL", default="BAAI/bge-base-en-v1.5"),
+            "threads": config("KNOWLEDGEOPS_MODEL_THREADS", default=4, cast=int),
+        },
+        "default": True,
+    }
+
 # default reranking models
 KH_RERANKINGS["cohere"] = {
     "spec": {
@@ -313,14 +392,19 @@ KH_RERANKINGS["cohere"] = {
         "model_name": "rerank-v4.0-fast",
         "cohere_api_key": config("COHERE_API_KEY", default=""),
     },
-    "default": True,
+    "default": bool(config("COHERE_API_KEY", default="")),
+}
+KH_RERANKINGS["local-cross-encoder"] = {
+    "spec": {
+        "__type__": "kotaemon.rerankings.fastembed.FastEmbedReranking",
+        "model_name": config("RERANKER_MODEL", default="Xenova/ms-marco-MiniLM-L-6-v2"),
+        "threads": config("KNOWLEDGEOPS_MODEL_THREADS", default=4, cast=int),
+    },
+    "default": not bool(config("COHERE_API_KEY", default="")),
 }
 
 KH_REASONINGS = [
     "ktem.reasoning.simple.FullQAPipeline",
-    "ktem.reasoning.simple.FullDecomposeQAPipeline",
-    "ktem.reasoning.react.ReactAgentPipeline",
-    "ktem.reasoning.rewoo.RewooAgentPipeline",
 ]
 KH_REASONINGS_USE_MULTIMODAL = config("USE_MULTIMODAL", default=False, cast=bool)
 KH_VLM_ENDPOINT = "{0}/openai/deployments/{1}/chat/completions?api-version={2}".format(
@@ -335,28 +419,28 @@ SETTINGS_APP: dict[str, dict] = {}
 
 SETTINGS_REASONING = {
     "use": {
-        "name": "Reasoning options",
+        "name": "问答方式",
         "value": None,
         "choices": [],
         "component": "radio",
     },
     "lang": {
-        "name": "Language",
-        "value": "en",
+        "name": "回答语言",
+        "value": "zh",
         "choices": [(lang, code) for code, lang in SUPPORTED_LANGUAGE_MAP.items()],
         "component": "dropdown",
     },
     "max_context_length": {
-        "name": "Max context length (LLM)",
-        "value": 32000,
+        "name": "模型上下文长度上限（Token）",
+        "value": 6000,
         "component": "number",
     },
 }
 
 USE_GLOBAL_GRAPHRAG = config("USE_GLOBAL_GRAPHRAG", default=True, cast=bool)
 USE_NANO_GRAPHRAG = config("USE_NANO_GRAPHRAG", default=False, cast=bool)
-USE_LIGHTRAG = config("USE_LIGHTRAG", default=True, cast=bool)
-USE_MS_GRAPHRAG = config("USE_MS_GRAPHRAG", default=True, cast=bool)
+USE_LIGHTRAG = config("USE_LIGHTRAG", default=False, cast=bool)
+USE_MS_GRAPHRAG = config("USE_MS_GRAPHRAG", default=False, cast=bool)
 
 GRAPHRAG_INDEX_TYPES = []
 
@@ -390,7 +474,7 @@ GRAPHRAG_INDICES = [
 
 KH_INDICES = [
     {
-        "name": "File Collection",
+        "name": "Financial Research Demo",
         "config": {
             "supported_file_types": (
                 ".png, .jpeg, .jpg, .tiff, .tif, .pdf, .xls, .xlsx, .doc, .docx, "
@@ -402,3 +486,10 @@ KH_INDICES = [
     },
     *GRAPHRAG_INDICES,
 ]
+
+FILE_INDEX_PIPELINE_SPLITTER_CHUNK_SIZE = 384
+FILE_INDEX_PIPELINE_SPLITTER_CHUNK_OVERLAP = 64
+FILE_INDEX_PIPELINE_FILE_EXTRACTORS = {
+    ".pdf": "llama_index.readers.file.PDFReader",
+    ".docx": "llama_index.readers.file.DocxReader",
+}

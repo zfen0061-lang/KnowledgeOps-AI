@@ -282,6 +282,9 @@ class ChatOpenAI(BaseChatOpenAI):
     organization: Optional[str] = Param(None, help="OpenAI organization")
     model: str = Param(help="OpenAI model", required=True)
 
+    def _get_api_key(self):
+        return self.api_key
+
     def prepare_client(self, async_version: bool = False):
         """Get the OpenAI client
 
@@ -289,7 +292,7 @@ class ChatOpenAI(BaseChatOpenAI):
             async_version (bool): Whether to get the async version of the client
         """
         params = {
-            "api_key": self.api_key,
+            "api_key": self._get_api_key(),
             "organization": self.organization,
             "base_url": self.base_url,
             "timeout": self.timeout,
@@ -336,6 +339,32 @@ class ChatOpenAI(BaseChatOpenAI):
     async def aopenai_response(self, client, **kwargs):
         params = self.prepare_params(**kwargs)
         return await client.chat.completions.create(**params)
+
+
+class EnvironmentChatOpenAI(ChatOpenAI):
+    """Read the configured service's API key at request time."""
+
+    api_key: str = Param("", help="Read from the service's environment variable")
+    _api_key_variable = "OPENAI_API_KEY"
+
+    def _get_api_key(self):
+        from decouple import config
+
+        api_key = config(self._api_key_variable, default="").strip()
+        if not api_key:
+            raise ValueError(f"请在 .env 中配置 {self._api_key_variable}。")
+        return api_key
+
+
+class DeepSeekChat(EnvironmentChatOpenAI):
+    """Use DeepSeek's OpenAI-compatible API with a runtime-only credential."""
+
+    _api_key_variable = "DEEPSEEK_API_KEY"
+
+    def prepare_params(self, **kwargs):
+        params = super().prepare_params(**kwargs)
+        params.setdefault("extra_body", {"thinking": {"type": "disabled"}})
+        return params
 
 
 class StructuredOutputChatOpenAI(ChatOpenAI):
