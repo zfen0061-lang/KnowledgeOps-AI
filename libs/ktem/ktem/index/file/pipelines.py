@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Generator, Optional, Sequence
 
 import tiktoken
-from decouple import config
 from ktem.db.models import engine
 from ktem.embeddings.manager import embedding_models_manager
 from ktem.llms.manager import llms
@@ -146,7 +145,8 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
         timings = kwargs.get("timings")
         scope_start = time.perf_counter() if timings is not None else None
         retrieval_kwargs = {
-            key: kwargs[key] for key in ("timings", "lexical_weight", "lexical_options")
+            key: kwargs[key]
+            for key in ("timings", "lexical_weight", "lexical_options", "candidate_trace")
             if key in kwargs
         }
         from kotaemon.storages.docstores.mysql_fulltext import MySQLFullTextDocumentStore
@@ -157,7 +157,7 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
             elif self.retrieval_mode == "hybrid" and not self.rerankers:
                 retrieval_kwargs.setdefault("lexical_weight", 0.35)
         with Session(engine) as session:
-            stmt = select(self.Index).join(
+            stmt = select(self.Index.source_id, self.Index.target_id, self.Source.name).join(
                 self.Source, self.Index.source_id == self.Source.id,
             ).where(
                 self.Index.relation_type == "document",
@@ -165,13 +165,38 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
             )
             if settings.KH_FEATURE_USER_MANAGEMENT:
                 stmt = stmt.where(self.Source.user == self.user_id)
-            results = session.execute(stmt)
-            chunk_ids = [r[0].target_id for r in results.all()]
+            rows = session.execute(stmt).all()
+        chunk_ids = [row.target_id for row in rows]
+        if kwargs.get("filing_scope", True) and len(doc_ids) > 1:
+            from .filing_scope import scoped_filings, source_from
+
+            names = {row.source_id: row.name for row in rows}
+            source_ids = {
+                row.source_id: row.target_id for row in reversed(rows)
+                if row.name and row.name.startswith("SEC-")
+            }
+            metadata = {}
+            if source_ids:
+                metadata = {
+                    doc.doc_id: doc.metadata for doc in self.DS.get(list(source_ids.values()))
+                }
+            sources = {
+                source_id: source_from(name or "", metadata.get(source_ids.get(source_id)))
+                for source_id, name in names.items()
+            }
+            doc_ids = scoped_filings(text, sources)
+            selected = set(doc_ids)
+            chunk_ids = [row.target_id for row in rows if row.source_id in selected]
         if scope_start is not None:
             timings["scope_ms"] = (time.perf_counter() - scope_start) * 1000
 
         if not chunk_ids:
             return []
+
+        if kwargs.get("financial_evidence", True) and self.retrieval_mode == "hybrid" and self.rerankers:
+            from .financial_evidence import financial_evidence
+
+            retrieval_kwargs["evidence_prior"] = financial_evidence(text)
 
         # do first round top_k extension
         retrieval_kwargs["do_extend"] = True

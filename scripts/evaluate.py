@@ -78,7 +78,7 @@ def summarize(rows):
     positive = [row for row in rows if row["company"]]
     negative = [row for row in rows if not row["company"]]
     summary = {}
-    for mode in MODES:
+    for mode in rows[0]["retrieval"]:
         ranks = [row["retrieval"][mode]["rank"] for row in positive]
         summary[mode] = {
             "recall_at_5": mean(bool(rank) for rank in ranks),
@@ -118,6 +118,8 @@ def main():
     parser.add_argument("--index-only", action="store_true")
     parser.add_argument("--phase2", action="store_true")
     parser.add_argument("--retrieval-only", action="store_true")
+    parser.add_argument("--answer-only", action="store_true", help="Measure only the question-answering retrieval path.")
+    parser.add_argument("--financial-evidence", choices=("off", "on"))
     parser.add_argument("--query-cache", type=Path, help="Replay stored translated queries")
     parser.add_argument(
         "--sec-cache", type=Path, help="Public SEC HTML and nvda-facts.json directory"
@@ -171,7 +173,7 @@ def main():
         return
 
     retrievers = {}
-    for mode in MODES:
+    for mode in (("hybrid+rerank",) if args.answer_only else MODES):
         settings = {
             **config,
             prefix + "retrieval_mode": mode.split("+")[0],
@@ -219,7 +221,11 @@ def main():
         row["retrieval"] = {}
         for mode, retrieval in retrievers.items():
             start = perf_counter()
-            docs = retrieval(query)[:5]
+            options = (
+                {"financial_evidence": args.financial_evidence == "on"}
+                if args.financial_evidence is not None else {}
+            )
+            docs = retrieval(query, **options)[:5]
             elapsed = (perf_counter() - start) * 1000
             rank = next(
                 (i for i, doc in enumerate(docs, 1) if company and relevant(doc, item)),

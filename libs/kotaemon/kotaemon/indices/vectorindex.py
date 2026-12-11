@@ -171,6 +171,8 @@ class VectorRetrieval(BaseRetrieval):
         profile = kwargs.pop("timings", None)
         lexical_weight = kwargs.pop("lexical_weight", 0.65)
         lexical_options = kwargs.pop("lexical_options", {})
+        trace = kwargs.pop("candidate_trace", None)
+        evidence_prior = kwargs.pop("evidence_prior", None)
 
         def timed(label, operation):
             if profile is None:
@@ -238,17 +240,35 @@ class VectorRetrieval(BaseRetrieval):
             result = timed("fusion_ms", lambda: reciprocal_rank_fusion(vector_docs, lexical_docs, lexical_weight))
 
         # use additional reranker to re-order the document list
+        if trace is not None:
+            trace["candidates"] = [doc.doc_id for doc in result]
         if self.rerankers and text:
+            prior = {doc.doc_id: evidence_prior(doc) for doc in result} if evidence_prior else {}
+
+            def blend_evidence(documents):
+                if not any(prior.values()):
+                    return documents
+                # Use ranks so model scores and evidence scores do not need a shared scale.
+                return [
+                    doc for rank, doc in sorted(
+                        enumerate(documents, 1),
+                        key=lambda item: (1 + prior.get(item[1].doc_id, 0.0)) / (12 + item[0]),
+                        reverse=True,
+                    )
+                ]
+
             def rerank():
                 ranked = result
                 for reranker in self.rerankers:
                     if isinstance(reranker, LLMReranking):
                         ranked = self._filter_docs(ranked, top_k=top_k)
                     ranked = reranker.run(documents=ranked, query=text)
-                return ranked
+                return blend_evidence(ranked)
 
             if self.retrieval_mode == "hybrid":
-                result = result[:max(40, top_k)]
+                result = blend_evidence(result)[:max(40, top_k)]
+            if trace is not None:
+                trace["reranked"] = [doc.doc_id for doc in result]
             result = timed("reranker_ms", rerank)
 
         result = self._filter_docs(result, top_k=top_k)

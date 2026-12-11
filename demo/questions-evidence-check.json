@@ -1,0 +1,14 @@
+[
+  ["V01","product_sales","How many million dollars of Mac revenue did Apple report in FY2024?","Apple-FY2024",["29,984"],["mac"]],
+  ["V02","product_sales","Apple 2024 财年的 iPad 净销售额是多少百万美元？","Apple-FY2024",["26,694"],["ipad"]],
+  ["V03","geographic_sales","Give Apple's fiscal 2024 and 2023 net sales in Greater China, in USD millions.","Apple-FY2024",["66,952","72,559"],["greater china"]],
+  ["V04","product_sales","What were Apple's FY2024 net sales of Wearables, Home and Accessories in millions?","Apple-FY2024",["37,005"],["wearables, home and accessories"]],
+  ["V05","cash_flow","How much did Microsoft actually pay in common stock cash dividends in FY2024, in millions?","Microsoft-FY2024",["21,771"],["cash dividends paid"]],
+  ["V06","cash_flow","What was the FY2024 investing cash outflow from Microsoft's additions to property and equipment, in millions?","Microsoft-FY2024",["44,477"],["additions to property and equipment"]],
+  ["V07","cash_flow","In the Microsoft cash flow statement, what was the FY2024 cash outflow for acquisition of companies and purchases of intangible and other assets, in millions?","Microsoft-FY2024",["69,132"],["acquisition of companies","purchases of intangible and other assets"]],
+  ["V08","cash_flow","Give the FY2024 and FY2023 cash paid for common stock repurchases in Microsoft's cash flow statement, in millions.","Microsoft-FY2024",["17,254","22,245"],["common stock repurchased"]],
+  ["V09","product_sales","What was NVIDIA's FY2025 Gaming revenue, in millions?","NVIDIA-FY2025",["11,350"],["gaming"]],
+  ["V10","product_sales","Compare NVIDIA Automotive end-market revenue in FY2025 and FY2024, in millions.","NVIDIA-FY2025",["1,694","1,091"],["automotive"]],
+  ["V11","management","Which GPU product line drove NVIDIA Gaming revenue growth in FY2025?","NVIDIA-FY2025",["GeForce RTX 40 Series"],["gaming revenue"]],
+  ["V12","management","Which new product architecture did NVIDIA begin shipping as production systems in Q4 of FY2025?","NVIDIA-FY2025",["Blackwell"],["production systems","fourth quarter"]]
+]

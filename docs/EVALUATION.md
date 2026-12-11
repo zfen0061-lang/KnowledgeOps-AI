@@ -1,6 +1,30 @@
 # Evaluation
 
-For the newer 57-question run and its separate tuning and held-out results, see [Phase 2 evaluation](EVALUATION-PHASE2.md). This page preserves Phase 1 results.
+For the 57-question run and its separate tuning and held-out results, see [Phase 2 evaluation](EVALUATION-PHASE2.md).
+
+## Filing evidence reranking
+
+This experiment uses MySQL 8.4.13 and the same 3,818 indexed filing chunks, Chroma vectors, MiniLM cross-encoder, 40-candidate rerank budget and five final results in both variants. The baseline already scopes retrieval by issuer and period. The new variant gives preference to recognized filing excerpts containing a matching metric label followed by a number, using an identifiable table, amount scale or matching period as additional evidence. It combines that preference with the existing rank before and after the cross-encoder.
+
+| Measure | Filing scope | With filing evidence reranking |
+|---|---:|---:|
+| Tuning set retrieval hit@5 | 10/12 (83.3%) | 12/12 (100%) |
+| Previously inspected questions, retrieval hit@5 | 19/36 (52.8%) | 32/36 (88.9%) |
+| Previously inspected questions, MRR@5 | 0.351 | 0.661 |
+| New questions on the same five filings, retrieval hit@5 | 10/12 (83.3%) | 10/12 (83.3%) |
+| Previously inspected questions, answers containing all expected values | 20/36 (55.6%) | 21/36 (58.3%) |
+| Previously inspected questions, answers citing a matching evidence chunk | 15/36 (41.7%) | 23/36 (63.9%) |
+| Previously inspected unanswerable questions, refusals | 4/6 | 4/6 |
+
+Hit@5 requires an excerpt from the expected filing containing the annotated evidence. The repository also labels this measure Recall@5. Answer tests used local Qwen2.5-1.5B-Instruct Q4 and the existing SEC Company Facts path. Expected-value matching checks whether the answer contains the annotated values. A human audit would also check their association with the metric, period and unit. The new question set validates retrieval within the existing corpus and is too small to estimate performance across issuers or for complete answers.
+
+Run `python scripts/filing_retrieval_diagnostic.py --evidence tuning --output tuning.json` against the fixed benchmark database. Use `replay` to reproduce the previously inspected 42 questions and `new-questions` to run the [12 new questions](../demo/questions-evidence-check.json) against the same corpus. This produces per-question hits, retrieved chunk IDs and latency. The new questions use the original prompt text. The older questions replay the stored search queries.
+
+Live Chinese search checks numeric terms and dates before accepting a model translation and falls back to the original query if they differ. The replay results above use frozen inputs, and the translation guard is covered by unit tests.
+
+For answers, run `python scripts/evaluate.py --phase2 --split heldout --answer-only --query-cache docs/evaluation-mysql-results.json --financial-evidence on --output answers-on.json` with the same configured chat model. Use `off` for the comparison and the matching SEC fixtures for reproducibility.
+
+The method uses the same principle as contextual retrieval, with filing metadata and table structure available at ranking time. The answer check follows the evidence-and-answer distinction used by FinanceBench. [Anthropic Contextual Retrieval](https://www.anthropic.com/research/contextual-retrieval) · [FinanceBench](https://github.com/patronus-ai/financebench) · [TAT-QA](https://aclanthology.org/2021.acl-long.254/)
 
 ## 15-question historical filing benchmark
 

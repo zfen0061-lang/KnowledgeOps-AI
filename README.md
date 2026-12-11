@@ -101,7 +101,7 @@ This is a local development release. The public corpus can be fetched again from
 
 The database upgrade was tested on MySQL 8.4.13 with the same 57 retrieval questions. [MySQL integration and retrieval report](docs/MYSQL-INTEGRATION.md)
 
-The final MySQL retrieval replay used a fixed 15-question tuning set and 42 held-out questions. English lexical ranking with metric and filename evidence raised same-run held-out Recall@5 from **19.4% to 30.6%**. Hybrid plus the existing cross-encoder reached **38.9% Recall@5** and **0.276 MRR@5**. [Release acceptance, timings and raw results](docs/RELEASE-ACCEPTANCE.zh-CN.md)
+The MySQL release baseline measured **38.9% Hit@5** (14/36) for hybrid retrieval plus reranking. Subsequent filing scoping and table-evidence reranking reached **88.9% Hit@5** (32/36) on a replay of the same previously inspected questions. On 12 new questions over the same filings, both versions hit **10/12**. The local chat model returned all expected values for **21/36** of the replay questions. [Evaluation method and results](docs/EVALUATION.md#filing-evidence-reranking) · [MySQL release baseline](docs/RELEASE-ACCEPTANCE.zh-CN.md)
 
 ## Upstream and Licensing
 
