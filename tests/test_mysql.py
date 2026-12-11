@@ -82,6 +82,44 @@ class MySQLIntegrationTests(unittest.TestCase):
         finally:
             _actor.reset(token)
 
+    def test_parent_expansion_requires_the_owner_and_is_excluded_from_lexical_scope(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from ktem.index.file.pipelines import DocumentRetrievalPipeline
+        from ktem.index.file.schema import file_models
+        from sqlmodel import Session
+
+        from kotaemon.base import Document, RetrievedDocument
+        from kotaemon.storages.docstores.mysql_fulltext import MySQLFullTextDocumentStore
+
+        Source, Index, _ = file_models(401, private=True)
+        Source.metadata.create_all(self.engine)
+        store = MySQLFullTextDocumentStore(self.engine, "parent_test")
+        parent = Document(
+            text="Financial statements\nRevenue | 2025 | 27", id_="parent-b",
+            metadata={"file_id": "filing-b", "header_lines": 1, "has_title": True},
+        )
+        child = RetrievedDocument(
+            text="Revenue | 2025 | 27", id_="child-b", score=0.4,
+            metadata={"file_id": "filing-b", "table_row": 1, "parent_id": "parent-b"},
+        )
+        store.add([parent, child])
+        with Session(self.engine) as session:
+            session.add(Source(id="filing-b", name="B.pdf", user="owner-b"))
+            session.add(Index(source_id="filing-b", target_id="parent-b", relation_type="parent"))
+            session.commit()
+        with patch("ktem.index.file.pipelines.settings", SimpleNamespace(KH_FEATURE_USER_MANAGEMENT=True)):
+            resources = SimpleNamespace(Index=Index, Source=Source, DS=store, user_id="owner-a")
+            unrelated = DocumentRetrievalPipeline.expand_parent_context(resources, [child], ["filing-b"])
+            resources.user_id = "owner-b"
+            related = DocumentRetrievalPipeline.expand_parent_context(resources, [child], ["filing-b"])
+        self.assertEqual(unrelated[0].text, child.text)
+        self.assertIn("Financial statements", related[0].text)
+        results = store.query("Revenue", doc_ids=["child-b"], include_score=True)
+        self.assertEqual([doc.doc_id for doc in results], ["child-b"])
+        self.assertGreater(results[0].metadata["lexical_score"], 0)
+
     def test_watchlist_facts_reports_and_sync(self):
         from ktem.research.financials import Fact
         from ktem.research.sec import Company

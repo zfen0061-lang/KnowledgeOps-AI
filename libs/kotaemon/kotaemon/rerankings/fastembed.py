@@ -8,18 +8,27 @@ class FastEmbedReranking(BaseReranking):
 
     model_name: str = Param("Xenova/ms-marco-MiniLM-L-6-v2")
     threads: int = Param(4)
+    batch_size: int = Param(64)
+    cache_dir: str | None = Param(None)
+    cuda: bool = Param(False)
 
-    @Param.auto(depends_on=["model_name", "threads"])
+    @Param.auto(depends_on=["model_name", "threads", "cache_dir", "cuda"])
     def client_(self):
         from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-        return TextCrossEncoder(model_name=self.model_name, threads=self.threads)
+        return TextCrossEncoder(
+            model_name=self.model_name, threads=self.threads, cache_dir=self.cache_dir,
+            cuda=self.cuda,
+        )
 
     def run(self, documents: list[Document], query: str) -> list[Document]:
         if not documents:
             return []
-        scores = self.client_.rerank(query, [doc.text for doc in documents])
-        scored = list(zip(scores, documents, strict=True))
+        texts = list(dict.fromkeys(doc.text for doc in documents))
+        scores = dict(zip(
+            texts, self.client_.rerank(query, texts, batch_size=self.batch_size), strict=True,
+        ))
+        scored = [(scores[doc.text], doc) for doc in documents]
         scored.sort(key=lambda item: item[0], reverse=True)
         for score, doc in scored:
             doc.metadata["reranking_score"] = float(score)

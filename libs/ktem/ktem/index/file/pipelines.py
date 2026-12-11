@@ -14,12 +14,14 @@ from pathlib import Path
 from typing import Generator, Optional, Sequence
 
 import tiktoken
+from decouple import config
 from ktem.db.models import engine
 from ktem.embeddings.manager import embedding_models_manager
 from ktem.llms.manager import llms
 from ktem.rerankings.manager import reranking_models_manager
 from llama_index.core.readers.base import BaseReader
 from llama_index.core.readers.file.base import default_file_metadata_func
+from llama_index.readers.file import PDFReader
 from llama_index.core.vector_stores import (
     FilterCondition,
     FilterOperator,
@@ -101,7 +103,7 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
     top_k: int = 5
     retrieval_mode: str = "hybrid"
 
-    @Node.auto(depends_on=["embedding", "VS", "DS"])
+    @Node.auto(depends_on=["embedding", "VS", "DS", "retrieval_mode", "rerankers"])
     def vector_retrieval(self) -> VectorRetrieval:
         return VectorRetrieval(
             embedding=self.embedding,
@@ -146,9 +148,19 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
         scope_start = time.perf_counter() if timings is not None else None
         retrieval_kwargs = {
             key: kwargs[key]
-            for key in ("timings", "lexical_weight", "lexical_options", "candidate_trace")
+            for key in (
+                "timings", "lexical_weight", "lexical_options", "candidate_trace",
+                "dense_k", "lexical_k", "rerank_k",
+            )
             if key in kwargs
         }
+        for key, variable in (
+            ("dense_k", "KNOWLEDGEOPS_DENSE_K"), ("lexical_k", "KNOWLEDGEOPS_LEXICAL_K"),
+            ("rerank_k", "KNOWLEDGEOPS_RERANK_K"),
+        ):
+            configured = config(variable, default=0, cast=int)
+            if configured:
+                retrieval_kwargs.setdefault(key, configured)
         from kotaemon.storages.docstores.mysql_fulltext import MySQLFullTextDocumentStore
 
         if isinstance(self.DS, MySQLFullTextDocumentStore):
@@ -156,6 +168,10 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
                 retrieval_kwargs.setdefault("lexical_options", {"profile": "metric-title"})
             elif self.retrieval_mode == "hybrid" and not self.rerankers:
                 retrieval_kwargs.setdefault("lexical_weight", 0.35)
+            if "candidate_trace" in retrieval_kwargs:
+                retrieval_kwargs["lexical_options"] = {
+                    **retrieval_kwargs.get("lexical_options", {}), "include_score": True,
+                }
         with Session(engine) as session:
             stmt = select(self.Index.source_id, self.Index.target_id, self.Source.name).join(
                 self.Source, self.Index.source_id == self.Source.id,
@@ -223,6 +239,12 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
         docs = self.vector_retrieval(text=text, top_k=self.top_k, **retrieval_kwargs)
         print("retrieval step took", time.time() - s_time)
 
+        if kwargs.get("expand_parents", config("KNOWLEDGEOPS_PARENT_CONTEXT", default=False, cast=bool)):
+            parent_start = time.perf_counter()
+            docs = self.expand_parent_context(docs, doc_ids, query=text)
+            if timings is not None:
+                timings["parent_context_ms"] = (time.perf_counter() - parent_start) * 1000
+
         if not self.get_extra_table:
             return docs
 
@@ -258,6 +280,26 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
                 print("Error retrieving additional tables")
 
         return docs
+
+    def expand_parent_context(self, docs, allowed_sources, query=""):
+        from .parent_context import attach_parent_context
+
+        requested = {doc.metadata["parent_id"] for doc in docs if doc.metadata.get("parent_id")}
+        if not requested:
+            return docs
+        with Session(engine) as session:
+            statement = select(self.Index.target_id, self.Index.source_id).join(
+                self.Source, self.Index.source_id == self.Source.id
+            ).where(
+                self.Index.relation_type == "parent",
+                self.Index.source_id.in_(allowed_sources),
+                self.Index.target_id.in_(requested),
+            )
+            if settings.KH_FEATURE_USER_MANAGEMENT:
+                statement = statement.where(self.Source.user == self.user_id)
+            files = dict(session.execute(statement).all())
+        parents = {doc.doc_id: doc for doc in self.DS.get(list(files))} if files else {}
+        return attach_parent_context(docs, parents, files, query=query)
 
     def generate_relevant_scores(
         self, query: str, documents: list[RetrievedDocument]
@@ -423,6 +465,13 @@ class IndexPipeline(BaseComponent):
         else:
             all_chunks = text_docs
 
+        if config("KNOWLEDGEOPS_TEXT_PARENTS", default=False, cast=bool):
+            from .parent_context import text_parent_documents
+
+            parents = text_parent_documents(all_chunks, file_id)
+            if parents:
+                self.handle_chunks_docstore(parents, file_id, relation_type="parent")
+
         # add the thumbnails doc_id to the chunks
         for chunk in all_chunks:
             page_label = chunk.metadata.get("page_label", None)
@@ -470,7 +519,7 @@ class IndexPipeline(BaseComponent):
         print("indexing step took", time.time() - s_time)
         return n_chunks
 
-    def handle_chunks_docstore(self, chunks, file_id):
+    def handle_chunks_docstore(self, chunks, file_id, relation_type="document"):
         """Run chunks"""
         # run embedding, add to both vector store and doc store
         self.vector_indexing.add_to_docstore(chunks)
@@ -483,7 +532,7 @@ class IndexPipeline(BaseComponent):
                     self.Index(
                         source_id=file_id,
                         target_id=chunk.doc_id,
-                        relation_type="document",
+                        relation_type=relation_type,
                     )
                 )
             session.add_all(nodes)
@@ -633,7 +682,7 @@ class IndexPipeline(BaseComponent):
             for each in index:
                 if each[0].relation_type == "vector":
                     vs_ids.append(each[0].target_id)
-                elif each[0].relation_type == "document":
+                elif each[0].relation_type in {"document", "parent"}:
                     ds_ids.append(each[0].target_id)
                 session.delete(each[0])
             session.commit()
@@ -696,6 +745,26 @@ class IndexPipeline(BaseComponent):
         yield Document(f" => Converting {file_name} to text", channel="debug")
         try:
             docs = self.loader.load_data(file_path, extra_info=extra_info)
+            if isinstance(self.loader, PDFReader):
+                pages = (doc for doc in docs if doc.metadata.get("type") != "thumbnail")
+                for page, doc in enumerate(pages, 1):
+                    if "page_label" in doc.metadata:
+                        doc.metadata.setdefault("physical_page", page)
+            if config("KNOWLEDGEOPS_TABLE_CHUNKS", default=False, cast=bool):
+                from .filing_tables import extract_filing_tables
+
+                try:
+                    parents, children = extract_filing_tables(file_path, extra_info)
+                except (ImportError, OSError, RuntimeError, ValueError):
+                    logger.exception("Table extraction failed for %s; indexing the original reader output", file_name)
+                    parents, children = [], []
+                if children:
+                    from kotaemon.loaders import HtmlReader
+
+                    if isinstance(self.loader, HtmlReader):
+                        docs = [doc for doc in docs if doc.metadata.get("type") != "table"]
+                    self.handle_chunks_docstore(parents, file_id, relation_type="parent")
+                    docs.extend(children)
             yield Document(f" => Converted {file_name} to text", channel="debug")
             yield from self.handle_docs(docs, file_id, file_name)
             self.finish(file_id, file_path)

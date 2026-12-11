@@ -1,8 +1,10 @@
 # KnowledgeOps AI
 
-KnowledgeOps AI is a Chinese-first SEC research workspace and general-purpose document Q&A application built on [Kotaemon](https://github.com/Cinnamon/kotaemon). It brings company watchlists, official filings, historical financial comparisons and saved research reports into the same workspace as document search and cited chat.
+**中文 SEC 财报研究与证据问答工作台。** 支持搜索和导入 SEC 申报文件、查看带出处的财务指标，以及用中文检索英文财报。适合演示从原始文件、结构化财务数据到可追踪引用的完整研究流程。
 
-The project lead defined the product direction, chose to build on Kotaemon, and prioritized the SEC research workflow, Chinese-language access to English filings, and local deployment with optional cloud models.
+KnowledgeOps AI is a Chinese-first financial research and document Q&A workspace built on [Kotaemon](https://github.com/Cinnamon/kotaemon). It combines SEC EDGAR search, filing ingestion, Company Facts, cited chat and saved research reports. MySQL stores application records and provides FULLTEXT retrieval. Chroma stores the document vectors.
+
+V3 introduces opt-in table-aware indexing, parent context and structured financial answers. In historical replay, top-five evidence hits increased from 32/36 to 34/36. Both variants hit 11/24 on a five-issuer FinanceBench pilot. [V3 evaluation](docs/EVALUATION.md#v3-experimental-retrieval) · [Architecture](docs/ARCHITECTURE.md#v3-experimental-path) · [中文简历项目介绍](docs/V3-RESUME.zh-CN.md)
 
 ![KnowledgeOps AI document chat](docs/images/knowledgeops-chat.png)
 
@@ -17,7 +19,7 @@ The project lead defined the product direction, chose to build on Kotaemon, and 
 | Financial comparisons | Use SEC Company Facts for reported values and calculate comparable quarterly figures, growth rates and margins in Python. Store the source accession and distinguish reported facts from derived values. |
 | Chinese research | Search English filings from Chinese questions, answer in Chinese, and keep citations linked to the underlying source. Generate and reopen Chinese research reports with financial figures, management and risk excerpts, and separately labeled model interpretation. |
 | Document knowledge base | Upload PDF, DOCX, Markdown and TXT, organize files into collections, and ask questions with citations and page labels where the reader provides them. |
-| Retrieval and evaluation | Configure dense, BM25 or hybrid retrieval, Top-K and cross-encoder reranking. Run a 15-question benchmark with saved results and the questions needed to reproduce it. |
+| Retrieval and evaluation | Combine Chroma vector search and MySQL FULLTEXT with RRF and optional cross-encoder reranking. V3 experiments log candidate ranks and latency, and compare historical replay with an issuer-disjoint evaluation split. |
 | Local operation and model choice | Use the Chinese help, retrieval and model settings pages. Run on loopback and use DeepSeek, OpenAI or a configured local OpenAI-compatible endpoint. Embeddings and reranking have independent settings. |
 
 Kotaemon provides the Gradio interface and the core document loaders, indexing, retrieval, model abstractions and citation rendering. KnowledgeOps AI integrates those components and adds the SEC workflow, Chinese-language experience, local model and retrieval defaults, and project-specific tests and documentation.
@@ -102,6 +104,8 @@ This is a local development release. The public corpus can be fetched again from
 The database upgrade was tested on MySQL 8.4.13 with the same 57 retrieval questions. [MySQL integration and retrieval report](docs/MYSQL-INTEGRATION.md)
 
 The MySQL release baseline measured **38.9% Hit@5** (14/36) for hybrid retrieval plus reranking. Subsequent filing scoping and table-evidence reranking reached **88.9% Hit@5** (32/36) on a replay of the same previously inspected questions. On 12 new questions over the same filings, both versions hit **10/12**. The local chat model returned all expected values for **21/36** of the replay questions. [Evaluation method and results](docs/EVALUATION.md#filing-evidence-reranking) · [MySQL release baseline](docs/RELEASE-ACCEPTANCE.zh-CN.md)
+
+The V3 experiments keep the current retrieval settings as the default. The full independent split and container verification are pending. [V3 audit](docs/V3-AUDIT.zh-CN.md) · [V3 quickstart](docs/QUICKSTART.md#v3-experimental-options)
 
 ## Upstream and Licensing
 

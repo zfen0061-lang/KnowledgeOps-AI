@@ -2,6 +2,57 @@
 
 For the 57-question run and its separate tuning and held-out results, see [Phase 2 evaluation](EVALUATION-PHASE2.md).
 
+## V3 experimental retrieval
+
+Windows, MySQL 8.4.13, Chroma, CPU FastEmbed BGE-base-en-v1.5 (768 dimensions), and MiniLM L6. The same 42 stored queries and five original filings were used for both indexes. Of 42 questions, 36 have target evidence and contribute to hit and rank metrics. Latency includes all 42 questions and ends at retrieval. V3 adds 950 table rows and 157 parent records to a copy of the 3,818 original chunks. Source names, numbers, and historical relevance rules are unchanged.
+
+| Corpus and route | Hit@5 | Hit@10 | MRR@5 | nDCG@5¹ | Candidate / shortlist hit | P50 / P95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original · dense | 38.9% | 47.2% | .255 | .288 | 86.1% / 86.1% | 147 / 205 |
+| Original · MySQL FULLTEXT | 38.9% | 63.9% | .294 | .317 | 77.8% / 77.8% | 123 / 255 |
+| Original · hybrid RRF | 44.4% | 63.9% | .354 | .377 | 97.2% / 97.2% | 192 / 317 |
+| Original · hybrid + rerank 20 | 83.3% | 88.9% | .653 | .699 | 97.2% / 88.9% | 599 / 964 |
+| Original · hybrid + rerank 40 | 88.9% | 94.4% | .661 | .719 | 97.2% / 94.4% | 1,081 / 1,794 |
+| With table rows · hybrid RRF | 63.9% | 83.3% | .499 | .534 | 100% / 100% | 213 / 347 |
+| With table rows · hybrid + rerank | 94.4% | 100% | .778 | .821 | 100% / 100% | 1,214 / 1,994 |
+| With table rows · hybrid + rerank + parent context | 94.4% | 100% | .778 | .821 | 100% / 100% | 1,093 / 1,783 |
+
+¹ The first matching chunk receives discounted gain because the historical labels specify one required hit rather than a complete set of relevant chunks. For routes without a reranker, the shortlist column repeats candidate hit. Median cross-encoder time on the original index was 414 ms with 20 candidates and 910 ms with 40. The smaller shortlist lost two top-five hits. The parent-context run used the same ranks, and latency differences across sequential runs do not establish a speedup from expansion.
+
+In the 40-candidate hybrid route, median dense query time changed from 30.3 to 41.9 ms, FULLTEXT from 43.7 to 83.4 ms, fusion from 4.5 to 5.1 ms, and reranking from 910.4 to 921.4 ms after adding tables. The lanes run concurrently. MySQL EXPLAIN on 3,818 scoped IDs selected `ft_document_body`. The scoped join used JSON_TABLE and the query used filesort. Warm pool checkout P50 was 0.051 ms with pre-ping enabled.
+
+The Chinese answer run exposed a separate cold-start delay in the PDF preview path. The preview used to download a 125 MB language detector. It now uses the bundled detector and prefers the physical PDF page for the link. The preview change is covered by a focused regression test.
+
+The 10-Q parser independently recovered three-month revenue of 96,221 million and six-month revenue of 177,837 million for the same end date. PDF table detection was uneven. Only one compatible table row was recovered from the NVIDIA FY2025 annual PDF. The body text remains available through the original reader. The default candidate budget and released indexing behaviour remain in use while the external evaluation is pending.
+
+### Independent set
+
+The [FinanceBench freeze](../demo/v3-financebench-freeze.json) pins the original upstream JSONL Git blob and 150 question IDs spanning 32 issuers and 84 source PDFs. Issuers and annotated documents are split across tuning (39 questions), validation (37), and final held-out (74). The runner checks the blob and evidence-page coverage before scoring, using physical PDF pages. [FinanceBench corpus and labels](https://github.com/patronus-ai/financebench)
+
+The [frozen pilot](../demo/v3-financebench-pilot.json) was measured on 24 questions from five issuers in the final partition, against a separately built 3,332-chunk corpus containing their five original PDFs. Route settings were fixed before scoring. Adding 971 table rows and 180 parents did not improve the pilot's top-five hit count.
+
+| Pilot route | Hit@5 | Hit@10 | Evidence-page Recall@5 | Evidence-page Recall@10 | Page nDCG@5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original hybrid + rerank | 11/24 | 14/24 | 41.7% | 54.2% | .276 |
+| With table rows + rerank | 11/24 | 13/24 | 41.7% | 50.0% | .277 |
+| With table rows + rerank + parent context | 11/24 | 13/24 | 41.7% | 50.0% | .277 |
+
+Evidence-page recall averages the share of annotated pages recovered per question. Hit@K gives credit for any annotated page. These page-based metrics and the old set's passage-based metrics have different relevance criteria. Use the same isolated five-file corpus with `--financebench-pilot` for a pilot replay. For the complete run, ingest the original named PDFs into a fresh evaluation workspace and supply the immutable upstream JSONL.
+
+```text
+python scripts/evaluate_v3.py --financebench financebench_open_source.jsonl --split final-held-out --output final.json
+```
+
+The complete 74-question independent run and its answer accuracy, citation precision and citation recall are **PENDING**. Fifty questions in the final partition were outside the pilot. Keep them unseen while developing subsequent configurations.
+
+The separate [Chinese and refusal supplement](../demo/v3-bilingual-evidence.json) contains six answerable and four unanswerable questions. Both local Qwen runs, with the original index and with table rows plus parent context, returned **0/6 correct numerical answers** and correctly refused **4/4 unanswerable questions**. Each run also refused four of the six answerable questions. The six requested line items used the text RAG path. Some responses cited the right filing but returned a different line item's amount. This highlights the need for verified table-cell answers for metrics outside the structured resolver. The raw runs include end-to-end latency with cold PDF preview model download. Model token usage and full answer/citation adjudication are **PENDING**.
+
+### Model and deployment status
+
+The runner accepts `--embedding-model` with an empty `--embedding-index-dir` for a separate Chroma rebuild, and `--reranker-model` with optional `--reranker-cuda`. Downloads for multilingual MiniLM and BGE reranker-base failed at the artifact endpoint and timed out during this run. Their comparisons and BGE-M3 are **PENDING**. The ONNX installation exposes CPU and Azure providers, so GPU performance is **PENDING**. Model cards describe the alternative model capabilities. [BGE-M3](https://huggingface.co/BAAI/bge-m3) · [BAAI reranker](https://huggingface.co/BAAI/bge-reranker-base)
+
+The clean V2 source baseline discovered 49 tests, passed 37 and skipped 12. V3 real MySQL integration passed all 10 tests, including owner-scoped parent expansion and lexical score tracing. The Windows regression discovered 59 tests, passed 46 and skipped 13, including MySQL cases already run separately. The authenticated app smoke and cited local-model QA passed. Docker Compose startup is **PENDING** because the Linux engine pipe was unavailable. Windows task registration and execution are **PENDING** because the client could not access the Task Scheduler CIM service.
+
 ## Filing evidence reranking
 
 This experiment uses MySQL 8.4.13 and the same 3,818 indexed filing chunks, Chroma vectors, MiniLM cross-encoder, 40-candidate rerank budget and five final results in both variants. The baseline already scopes retrieval by issuer and period. The new variant gives preference to recognized filing excerpts containing a matching metric label followed by a number, using an identifiable table, amount scale or matching period as additional evidence. It combines that preference with the existing rank before and after the cross-encoder.

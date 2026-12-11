@@ -33,6 +33,7 @@ class Filing:
     period: str
     accession: str
     url: str
+    ticker: str | None = None
 
 
 def filing_index(cik: int, accession: str) -> str:
@@ -95,6 +96,8 @@ def discover(cik: int, per_form: int = 8) -> tuple[dict, list[Filing]]:
     counts = dict.fromkeys(FORMS, 0)
     filings = []
     seen = set()
+    tickers = data.get("tickers") or []
+    ticker = tickers[0] if len(tickers) == 1 else None
     for i, form in enumerate(recent["form"]):
         if form not in FORMS or counts[form] >= per_form:
             continue
@@ -119,6 +122,7 @@ def discover(cik: int, per_form: int = 8) -> tuple[dict, list[Filing]]:
                 recent["reportDate"][i],
                 accession,
                 url,
+                ticker,
             )
         )
         seen.add(accession)

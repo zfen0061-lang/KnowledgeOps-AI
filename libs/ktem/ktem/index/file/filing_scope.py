@@ -20,6 +20,12 @@ class FilingSource:
     issuer: str
     period: str | None = None
     fiscal_year: str | None = None
+    ticker: str = ""
+
+    def mentioned_in(self, normalized_query):
+        return f" {self.issuer} " in normalized_query or (
+            bool(self.ticker) and f" {self.ticker} " in normalized_query
+        )
 
 
 def words(text):
@@ -31,7 +37,10 @@ def source_from(name, metadata=None):
         parts = words(metadata["sec_company"]).split()
         while len(parts) > 1 and parts[-1] in SUFFIXES:
             parts.pop()
-        return FilingSource(" ".join(parts), period=metadata.get("sec_period")) if parts else None
+        return FilingSource(
+            " ".join(parts), period=metadata.get("sec_period"),
+            ticker=words(metadata.get("sec_ticker") or ""),
+        ) if parts else None
     match = FILING_NAME.match(name)
     if match and (issuer := words(match[1])):
         return FilingSource(issuer, fiscal_year=match[2])
@@ -55,8 +64,7 @@ def mentioned_dates(query):
 def scoped_filings(query, sources):
     """Return selected source IDs in input order. Keep unresolved metadata in scope."""
     language = f" {words(query)} "
-    issuers = {source.issuer for source in sources.values() if source}
-    mentioned = {issuer for issuer in issuers if f" {issuer} " in language}
+    mentioned = {source.issuer for source in sources.values() if source and source.mentioned_in(language)}
     if len(mentioned) != 1:
         return list(sources)
     issuer = mentioned.pop()

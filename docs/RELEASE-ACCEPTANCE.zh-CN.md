@@ -1,5 +1,7 @@
 # KnowledgeOps AI 最终检索与发布验收
 
+V3 实验验收另见 [V3 对照评测](EVALUATION.md#v3-experimental-retrieval) 和 [技术审计](V3-AUDIT.zh-CN.md)。下文保留原 MySQL 发布基线。
+
 这轮保留 MySQL、Chroma、现有 Embedding 和 MiniLM 重排器，验证已有检索路径。语料沿用迁移后的五份公开 SEC 财报，包含 3,818 个原有检索片段。沿用 MySQL 基线记录中的英文查询和中文翻译结果。
 
 ## 调优集与失败诊断

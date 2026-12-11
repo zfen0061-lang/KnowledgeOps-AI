@@ -569,7 +569,7 @@ class FileIndexPage(BasePage):
             for each in index:
                 if each[0].relation_type == "vector":
                     vs_ids.append(each[0].target_id)
-                elif each[0].relation_type == "document":
+                elif each[0].relation_type in {"document", "parent"}:
                     ds_ids.append(each[0].target_id)
                 session.delete(each[0])
             session.commit()

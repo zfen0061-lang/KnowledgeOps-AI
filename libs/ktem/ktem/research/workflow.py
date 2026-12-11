@@ -99,6 +99,7 @@ class ResearchWorkflow:
                         "sec_form": filing.form,
                         "sec_filed": filing.filed,
                         "sec_period": filing.period,
+                        **({"sec_ticker": filing.ticker} if filing.ticker else {}),
                     },
                 )
                 try:

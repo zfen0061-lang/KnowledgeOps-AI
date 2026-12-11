@@ -4,6 +4,31 @@ The current relationship and document-text backends are MySQL 8 and MySQL FULLTE
 
 The app extends Kotaemon's Gradio UI and file index. The **Company Research** tab delegates to a Python workflow and the existing Python RAG stack. General document upload and search are available independently of financial research.
 
+## V3 experimental path
+
+| Stage | V2 | V3 opt-in |
+| --- | --- | --- |
+| Ingest | Overlapping text and SEC HTML row groups | Source-aligned HTML, DOCX and selectable PDF table rows, with stable row-to-table IDs |
+| Retrieval | Chroma and FULLTEXT with weighted RRF and bounded MiniLM | Independent lane and reranking budgets, source ranks and scores, gated parent expansion |
+| Answer | Single-period SEC lookup or citation-checked RAG | Rule-parsed multi-metric and comparable-period facts with accession-level source checks |
+
+```mermaid
+flowchart LR
+    file["Original filing"] --> legacy["Kotaemon text and thumbnails"]
+    file --> parser["Aligned table parser"]
+    parser --> child["Metric row with period and scale"]
+    parser --> parent["Table parent in docstore"]
+    child --> indexes["Chroma and MySQL FULLTEXT"]
+    legacy --> indexes
+    query["Original query and explicit constraints"] --> indexes
+    indexes --> rank["Weighted RRF and cross-encoder"]
+    rank --> gate["Owner-scoped parent lookup and token budget"]
+    parent --> gate
+    gate --> answer["SEC facts or cited RAG"]
+```
+
+Parents use a separate relation in the existing file mapping. They are excluded from app lexical and vector candidates, and deleted with their file. Expansion keeps the child's citation and uses a shared 320-token budget. Table expansion attaches the matching row and original header once per parent. Optional text parents group adjacent chunks from the same parsed section or page. They attach neighboring text only when shared query terms also occur in the child. When a PDF has no reconstructible table layout, the ordinary reader output supplies text evidence.
+
 ## Data flow
 
 1. Company search uses the SEC company ticker list, then the Submissions API retrieves the profile and recent forms. Search results and the watchlist are resolved by CIK.

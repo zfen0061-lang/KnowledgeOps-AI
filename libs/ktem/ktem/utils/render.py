@@ -1,7 +1,9 @@
 import os
+from html import escape
 
 import markdown
 from fast_langdetect import detect
+from fast_langdetect.infer import FastLangdetectError
 
 from kotaemon.base import RetrievedDocument
 
@@ -77,7 +79,7 @@ class Render:
         doc: RetrievedDocument,
         highlight_text: str | None = None,
     ) -> str:
-        text = doc.content
+        text = doc.text
         pdf_path = doc.metadata.get("file_path", "")
 
         if not os.path.isfile(pdf_path):
@@ -85,39 +87,36 @@ class Render:
             return html_content
 
         is_pdf = doc.metadata.get("file_type", "") == "application/pdf"
-        page_idx = int(doc.metadata.get("page_label", 1))
-
         if not is_pdf:
             print("Document is not pdf")
             return html_content
 
-        if page_idx < 0:
+        try:
+            page_idx = int(doc.metadata.get("physical_page", doc.metadata.get("page_label", 1)))
+        except (TypeError, ValueError):
+            return html_content
+        if page_idx < 1:
             print("Fail to extract page number")
             return html_content
 
         if not highlight_text:
             phrase = "false"
+            highlight_text = text.replace("\n", "")
             try:
-                lang = detect(text.replace("\n", " "))["lang"]
-                if lang not in ["ja", "cn"]:
-                    highlight_words = [
-                        t[:-1] if t.endswith("-") else t for t in text.split("\n")
-                    ]
-                    highlight_text = highlight_words[0]
+                lang = detect(text.replace("\n", " "), model="lite", k=1)[0]["lang"]
+                if lang not in {"ja", "zh"}:
+                    highlight_text = next(iter(text.splitlines()), "").removesuffix("-")
                     phrase = "true"
-
-                highlight_text = (
-                    text.replace("\n", "").replace('"', "").replace("'", "")
-                )
-            except Exception as e:
-                print(e)
-                highlight_text = text
+            except (FastLangdetectError, OSError, RuntimeError, ValueError, IndexError, KeyError) as error:
+                print(error)
         else:
             phrase = "true"
 
+        source = escape(f"{BASE_PATH}/file={pdf_path}", quote=True)
+        search = escape(highlight_text, quote=True)
         return f"""
         {html_content}
-        <a href="#" class="pdf-link" data-src="{BASE_PATH}/file={pdf_path}" data-page="{page_idx}" data-search="{highlight_text}" data-phrase="{phrase}">
+        <a href="#" class="pdf-link" data-src="{source}" data-page="{page_idx}" data-search="{search}" data-phrase="{phrase}">
             [Preview]
         </a>
         """  # noqa

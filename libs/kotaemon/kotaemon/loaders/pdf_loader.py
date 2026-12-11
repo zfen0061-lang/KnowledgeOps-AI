@@ -78,7 +78,8 @@ class PDFThumbnailReader(PDFReader):
         filtered_docs = []
         is_int_page_number: dict[str, bool] = {}
 
-        for doc in documents:
+        for page_number, doc in enumerate(documents, 1):
+            doc.metadata["physical_page"] = page_number
             if "page_label" in doc.metadata:
                 page_num_str = doc.metadata["page_label"]
                 page_numbers_str.append(page_num_str)

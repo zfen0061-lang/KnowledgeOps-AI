@@ -12,6 +12,7 @@ class FilingScopeTests(unittest.TestCase):
             }),
             "quarter": source_from("SEC-10-Q-exchange.html", {
                 "sec_cik": "123", "sec_company": "NVIDIA Corp.", "sec_period": "2026-07-26",
+                "sec_ticker": "NVDA",
             }),
             "slides": source_from("Industry slides.pdf"),
         }
@@ -27,6 +28,12 @@ class FilingScopeTests(unittest.TestCase):
     def test_unknown_or_multiple_issuers_cannot_narrow_scope(self):
         for query in ("What is net income?", "Compare Apple and NVIDIA income"):
             self.assertEqual(scoped_filings(query, self.sources), list(self.sources))
+
+    def test_authorized_filing_ticker_resolves_the_same_issuer(self):
+        self.assertEqual(
+            scoped_filings("NVDA 2026-07-26 net income", self.sources),
+            ["quarter", "slides"],
+        )
 
     def test_comparison_and_missing_date_keep_same_issuer_filings(self):
         for query in (

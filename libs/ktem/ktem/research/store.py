@@ -95,6 +95,8 @@ class ResearchStore:
             imports.c.index_id == index_id,
             imports.c.accession == filing.accession,
         )
+        fields = asdict(filing)
+        fields.pop("ticker", None)  # Tickers are search metadata for the indexed file.
         with self.engine.begin() as conn:
             try:
                 with conn.begin_nested():
@@ -102,7 +104,7 @@ class ResearchStore:
                         imports.insert().values(
                             owner=owner,
                             index_id=index_id,
-                            **asdict(filing),
+                            **fields,
                             status="importing",
                             updated=now,
                             lease=lease,

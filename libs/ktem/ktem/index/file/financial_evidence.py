@@ -39,7 +39,7 @@ class FinancialEvidencePrior:
 
     def __call__(self, doc):
         source = source_from(doc.metadata.get("file_name") or "", doc.metadata)
-        if not source or f" {source.issuer} " not in self.query_words:
+        if not source or not source.mentioned_in(self.query_words):
             return 0.0
         body = doc.text.casefold()
         if not self.phrase.search(" ".join(body.split())):

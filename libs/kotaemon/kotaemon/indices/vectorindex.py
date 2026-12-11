@@ -173,6 +173,11 @@ class VectorRetrieval(BaseRetrieval):
         lexical_options = kwargs.pop("lexical_options", {})
         trace = kwargs.pop("candidate_trace", None)
         evidence_prior = kwargs.pop("evidence_prior", None)
+        dense_k = kwargs.pop("dense_k", None)
+        lexical_k = kwargs.pop("lexical_k", None)
+        rerank_k = kwargs.pop("rerank_k", 40)
+        if any(value is not None and value < 1 for value in (dense_k, lexical_k, rerank_k)):
+            raise ValueError("Candidate limits must be positive.")
 
         def timed(label, operation):
             if profile is None:
@@ -186,6 +191,8 @@ class VectorRetrieval(BaseRetrieval):
             top_k_first_round = top_k * self.first_round_top_k_mult
         else:
             top_k_first_round = top_k
+        dense_k = dense_k or top_k_first_round
+        lexical_k = lexical_k or top_k_first_round
 
         if self.doc_store is None:
             raise ValueError(
@@ -201,8 +208,10 @@ class VectorRetrieval(BaseRetrieval):
         if self.retrieval_mode == "vector":
             emb = timed("embedding_ms", lambda: self.embedding(text)[0].embedding)
             _, scores, ids = timed("dense_query_ms", lambda: self.vector_store.query(
-                embedding=emb, top_k=top_k_first_round, doc_ids=scope, **kwargs
+                embedding=emb, top_k=dense_k, doc_ids=scope, **kwargs
             ))
+            if trace is not None:
+                trace["dense"] = list(zip(ids, map(float, scores), strict=True))
             docs = timed("dense_hydration_ms", lambda: self.doc_store.get(ids))
             by_id = {doc.doc_id: doc for doc in docs}
             result = [
@@ -214,34 +223,41 @@ class VectorRetrieval(BaseRetrieval):
             docs = []
             if scope:
                 docs = timed("fulltext_ms", lambda: self.doc_store.query(
-                    query, top_k=top_k_first_round, doc_ids=scope, **lexical_options
+                    query, top_k=lexical_k, doc_ids=scope, **lexical_options
                 ))
+            if trace is not None:
+                trace["lexical"] = [(doc.doc_id, doc.metadata.get("lexical_score")) for doc in docs]
             result = [RetrievedDocument(**doc.to_dict(), score=-1.0) for doc in docs]
         elif self.retrieval_mode == "hybrid":
             emb = timed("embedding_ms", lambda: self.embedding(text)[0].embedding)
 
             def query_vectorstore():
-                _, _, ids = timed("dense_query_ms", lambda: self.vector_store.query(
-                    embedding=emb, top_k=top_k_first_round, doc_ids=scope, **kwargs
+                _, scores, ids = timed("dense_query_ms", lambda: self.vector_store.query(
+                    embedding=emb, top_k=dense_k, doc_ids=scope, **kwargs
                 ))
+                if trace is not None:
+                    trace["dense"] = list(zip(ids, map(float, scores), strict=True))
                 found = {doc.doc_id: doc for doc in timed("dense_hydration_ms", lambda: self.doc_store.get(ids))}
                 return [found[key] for key in ids if key in found]
 
             def query_docstore():
                 query = text.text if isinstance(text, Document) else text
                 return timed("fulltext_ms", lambda: self.doc_store.query(
-                    query, top_k=top_k_first_round, doc_ids=scope, **lexical_options
+                    query, top_k=lexical_k, doc_ids=scope, **lexical_options
                 )) if scope else []
 
             with ThreadPoolExecutor(max_workers=2) as executor:
                 vector_result = executor.submit(query_vectorstore)
                 lexical_result = executor.submit(query_docstore)
                 vector_docs, lexical_docs = vector_result.result(), lexical_result.result()
+            if trace is not None:
+                trace["lexical"] = [(doc.doc_id, doc.metadata.get("lexical_score")) for doc in lexical_docs]
             result = timed("fusion_ms", lambda: reciprocal_rank_fusion(vector_docs, lexical_docs, lexical_weight))
 
         # use additional reranker to re-order the document list
         if trace is not None:
             trace["candidates"] = [doc.doc_id for doc in result]
+            trace["fusion_scores"] = [doc.score for doc in result]
         if self.rerankers and text:
             prior = {doc.doc_id: evidence_prior(doc) for doc in result} if evidence_prior else {}
 
@@ -266,10 +282,12 @@ class VectorRetrieval(BaseRetrieval):
                 return blend_evidence(ranked)
 
             if self.retrieval_mode == "hybrid":
-                result = blend_evidence(result)[:max(40, top_k)]
+                result = blend_evidence(result)[:max(rerank_k, top_k)]
             if trace is not None:
                 trace["reranked"] = [doc.doc_id for doc in result]
             result = timed("reranker_ms", rerank)
+            if trace is not None:
+                trace["reranked_order"] = [doc.doc_id for doc in result]
 
         result = self._filter_docs(result, top_k=top_k)
         print(f"Got raw {len(result)} retrieved documents")

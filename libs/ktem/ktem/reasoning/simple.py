@@ -1,5 +1,6 @@
 import logging
 import threading
+from dataclasses import asdict
 from textwrap import dedent
 from typing import Generator
 
@@ -119,6 +120,10 @@ class FullQAPipeline(BaseReasoning):
         #     query = message
         # print(f"Rewritten query: {query}")
         query = search_query(message, self.answering_pipeline.llm) if self.retrievers else message
+        if self.retrievers and config("KNOWLEDGEOPS_QUERY_EXPANSION", default=False, cast=bool):
+            from ktem.research.query import expand_research_query, parse_research_query
+
+            query = expand_research_query(parse_research_query(message), query)
 
         docs, doc_ids = [], []
         plot_docs = []
@@ -292,13 +297,26 @@ class FullQAPipeline(BaseReasoning):
         if any(doc.metadata.get("sec_cik") for doc in docs):
             from ktem.research.qa import find_company_fact
 
-            match = find_company_fact(message, docs)
+            grounded = None
+            if config("KNOWLEDGEOPS_STRUCTURED_ANSWERS", default=False, cast=bool):
+                from ktem.research.evidence import structured_research_answer
+
+                grounded = structured_research_answer(message, docs)
+            if grounded and not grounded.evidence:
+                answer = Document(channel="chat", content=grounded.text)
+                yield answer
+                return answer
+            match = (grounded.text, tuple(dict.fromkeys(item.source_url for item in grounded.evidence))
+                     ) if grounded else find_company_fact(message, docs)
             if match:
                 from html import escape
 
                 text, sources = match
                 links = " · ".join(f"[SEC {i}]({source})" for i, source in enumerate(sources, 1))
-                answer = Document(channel="chat", content=f"{text}\n\n{links}")
+                answer = Document(
+                    channel="chat", content=f"{text}\n\n{links}",
+                    metadata={"fact_evidence": [asdict(item) for item in grounded.evidence]} if grounded else {},
+                )
                 citations = "".join(
                     f'<p><a href="{escape(source, quote=True)}" target="_blank" rel="noopener noreferrer">SEC {i}</a></p>'
                     for i, source in enumerate(sources, 1)

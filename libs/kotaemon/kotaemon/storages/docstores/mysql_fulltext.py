@@ -89,7 +89,7 @@ class MySQLFullTextDocumentStore(BaseDocumentStore):
                 text=body,
                 metadata=json.loads(data) if isinstance(data, str) else data,
             )
-            for key, body, data in rows
+            for key, body, data, *_ in rows
         ]
 
     def add(self, docs, ids=None, **kwargs):
@@ -149,7 +149,7 @@ class MySQLFullTextDocumentStore(BaseDocumentStore):
         with self.engine.connect() as conn:
             return conn.scalar(self._scope(select(func.count()).select_from(chunks)))
 
-    def query(self, query, top_k=10, doc_ids=None, *, profile="baseline"):
+    def query(self, query, top_k=10, doc_ids=None, *, profile="baseline", include_score=False):
         original = query
         query = mysql_query_terms(query, profile)
         if not query or doc_ids == [] or top_k <= 0:
@@ -164,8 +164,9 @@ class MySQLFullTextDocumentStore(BaseDocumentStore):
               ON d.doc_id = allowed.doc_id COLLATE utf8mb4_bin
         """
         )
+        score_column = f", {score} AS lexical_score" if include_score else ""
         sql = text(f"""
-            SELECT d.doc_id, d.body, d.metadata
+            SELECT d.doc_id, d.body, d.metadata {score_column}
             FROM document_chunks AS d {scoped_join}
             WHERE d.collection = :collection AND {score} > 0
             ORDER BY {score} DESC, d.doc_id ASC
@@ -176,7 +177,11 @@ class MySQLFullTextDocumentStore(BaseDocumentStore):
         if doc_ids is not None:
             params["scope"] = json.dumps(list(dict.fromkeys(doc_ids)))
         with self.engine.connect() as conn:
-            docs = self._docs(conn.execute(sql, params))
+            rows = conn.execute(sql, params).all()
+            docs = self._docs(rows)
+        if include_score:
+            for row, doc in zip(rows, docs, strict=True):
+                doc.metadata["lexical_score"] = float(row.lexical_score)
         return prefer_metric_and_title(docs, original)[:top_k] if use_prior else docs
 
     def delete(self, ids, **kwargs):

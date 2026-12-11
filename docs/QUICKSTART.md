@@ -1,5 +1,22 @@
 # Quickstart
 
+## V3 experimental options
+
+Set the switches below in a separate evaluation workspace before importing filings. Configure `DATABASE_URL` for a dedicated MySQL database and `KH_APP_DATA_DIR` for a new local state directory. Defaults are false. Older collections continue to work with their current vectors.
+
+```powershell
+$env:KNOWLEDGEOPS_TABLE_CHUNKS = 'true'
+$env:KNOWLEDGEOPS_PARENT_CONTEXT = 'true'
+$env:KNOWLEDGEOPS_TEXT_PARENTS = 'true'
+$env:KNOWLEDGEOPS_QUERY_EXPANSION = 'true'
+$env:KNOWLEDGEOPS_STRUCTURED_ANSWERS = 'true'
+.\scripts\run.ps1
+```
+
+For historical retrieval metrics in an already prepared MySQL evaluation workspace, run `python scripts/evaluate_v3.py --output path-to-results.json`. The optional `--source-directory` appends table rows to a disposable copy of the historical index. Use [the V3 evaluation instructions](EVALUATION.md#v3-experimental-retrieval) for model and independent-corpus experiments.
+
+To roll back, select the previous index and turn the experimental switches off. Use the original workspace path and database connection when switching the entire deployment back.
+
 For the default MySQL setup and Windows commands, follow [the Chinese installation and migration guide](MYSQL.zh-CN.md). The commands below still describe optional model, evaluation and SEC workflows. Set `KH_DATABASE_BACKEND=sqlite` explicitly when reopening an unmigrated SQLite workspace.
 
 ## Existing Windows workspace

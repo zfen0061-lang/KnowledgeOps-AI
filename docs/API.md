@@ -42,3 +42,9 @@ The [SEC client](../libs/ktem/ktem/research/sec.py) performs the requests. The [
 ## Verification
 
 The DeepSeek request contract was tested with mocked HTTP. Provider precedence and runtime credential loading were checked with test keys. The SEC path was exercised with live public NVDA filings. See [Evaluation](EVALUATION.md) for what was measured and which checks still need live provider credentials.
+
+## V3 internal research interfaces
+
+- `parse_research_query(question, aliases)` extracts explicit issuers, forms, dates, fiscal years, metrics and units. Alias candidates come from authorized filing evidence.
+- `DocumentRetrievalPipeline` accepts `dense_k`, `lexical_k`, `rerank_k`, `expand_parents` and opt-in `candidate_trace` and `timings` dictionaries. Trace order carries ranks and contains chunk IDs. MySQL can return raw lexical scores for diagnostics.
+- `structured_research_answer(question, docs)` returns an answer with company, metric, exact period, input value and USD unit, source filename, accession, available page, chunk ID and original SEC URL. If the required facts lack authorized supporting filings, it returns a refusal for recognized exact lookups.
