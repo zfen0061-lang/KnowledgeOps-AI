@@ -1,3 +1,5 @@
+from html import escape
+
 import gradio as gr
 from decouple import config
 from ktem.app import BaseApp
@@ -43,9 +45,9 @@ class App(BaseApp):
     def ui(self):
         """Render the UI"""
         self._tabs = {}
-        gr.Markdown(f"# {self.app_name}")
+        gr.HTML(f'<div class="ko-brand"><span aria-hidden="true">K</span>{escape(self.app_name)}</div>')
 
-        with gr.Tabs() as self.tabs:
+        with gr.Tabs(elem_id="ko-navigation") as self.tabs:
             if self.f_user_management:
                 from ktem.pages.login import LoginPage
 

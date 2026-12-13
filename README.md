@@ -1,10 +1,14 @@
 # KnowledgeOps AI
 
-**中文 SEC 财报研究与证据问答工作台。** 支持搜索和导入 SEC 申报文件、查看带出处的财务指标，以及用中文检索英文财报。适合演示从原始文件、结构化财务数据到可追踪引用的完整研究流程。
+**面向 A 股与美股的中文财报研究工作台。** 可查询公司业绩、对比同一报告期的财务数据、跟踪公告，并在公司对话中核对财报原文。 [中文使用指南](docs/COMPANY-RESEARCH.zh-CN.md)
 
 KnowledgeOps AI is a Chinese-first financial research and document Q&A workspace built on [Kotaemon](https://github.com/Cinnamon/kotaemon). It combines SEC EDGAR search, filing ingestion, Company Facts, cited chat and saved research reports. MySQL stores application records and provides FULLTEXT retrieval. Chroma stores the document vectors.
 
 V3 introduces opt-in table-aware indexing, parent context and structured financial answers. In historical replay, top-five evidence hits increased from 32/36 to 34/36. Both variants hit 11/24 on a five-issuer FinanceBench pilot. [V3 evaluation](docs/EVALUATION.md#v3-experimental-retrieval) · [Architecture](docs/ARCHITECTURE.md#v3-experimental-path) · [中文简历项目介绍](docs/V3-RESUME.zh-CN.md)
+
+![A-share company research, historical revenue and financial ratios](docs/images/company-dashboard.png)
+
+[Compare two companies](docs/images/company-comparison.png) · [Mobile layout](docs/images/company-mobile.png)
 
 ![KnowledgeOps AI document chat](docs/images/knowledgeops-chat.png)
 

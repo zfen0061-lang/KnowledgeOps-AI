@@ -25,18 +25,22 @@ class ResearchTab(BasePage):
         company_hits = gr.State([])
         filing_hits = gr.State([])
         self.pilot = pilot_reports() if settings.KH_ACCESS_MODE == "local" else {}
-        gr.HTML(
-            '<div class="ko-heading"><strong>公司研究</strong><span>查业绩 · 读原文 · 跟踪公告</span></div>'
-        )
-        market = gr.Radio(
-            choices=["美股", "A 股"],
-            value="美股",
-            container=False,
-            label="研究市场",
-            elem_classes=["ko-markets"],
-        )
+        with gr.Row(elem_classes=["ko-titlebar"]):
+            with gr.Column(scale=3, min_width=115):
+                gr.HTML(
+                    '<div class="ko-heading"><strong>公司研究</strong><span>财务表现与披露原文</span></div>'
+                )
+            market = gr.Radio(
+                choices=["美股", "A 股"],
+                value="美股",
+                container=False,
+                label="研究市场",
+                elem_classes=["ko-markets"],
+                scale=0,
+                min_width=162,
+            )
         with gr.Row(elem_classes=["ko-space"]) as us_panel:
-            with gr.Column(scale=1):
+            with gr.Column(scale=1, min_width=245, elem_classes=["ko-side"]):
                 query = gr.Textbox(label="公司名称或股票代码", placeholder="NVDA")
                 search = gr.Button("搜索 SEC")
                 company_result = gr.Dropdown(label="搜索结果", choices=[])

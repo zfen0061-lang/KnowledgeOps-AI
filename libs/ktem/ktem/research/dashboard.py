@@ -104,7 +104,14 @@ def dashboard(series, labels, annual, metric, cn):
         return "<p>没有起止日完全一致的报告期。请单独查看，或选择财年一致的公司。</p>"
     start, end = common[0]
     names = CN if cn else US
-    parts = [f"<h3>{names[metric]} · {unit}</h3><p>最近共同期间 {start} 至 {end}</p>"]
+    title = (
+        escape(next(iter(labels.values())))
+        if len(series) == 1
+        else f"{len(series)} 家公司对比"
+    )
+    parts = [
+        f'<div class="ko-summary"><strong>{title}</strong><span>最近共同期间 {start} 至 {end}</span><em>{unit}</em></div>'
+    ]
     if any(max(periods) != common[0] for periods in sets):
         parts.append("<p>各家公司披露进度不同，已回到最近共同期间。</p>")
     dates = common[: 6 if annual else 8]
@@ -113,14 +120,16 @@ def dashboard(series, labels, annual, metric, cn):
         or 1
     )
     parts.append(
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px">'
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px">'
     )
     for code, rows in series.items():
-        parts.append(f'<div class="ko-company"><h3>{escape(labels[code])}</h3>')
+        parts.append('<div class="ko-company">')
+        if len(series) > 1:
+            parts.append(f"<h3>{escape(labels[code])}</h3>")
         for i, title in enumerate(names):
             key = start, end, i
             if key not in rows:
-                parts.append(f"<p>{title} · 暂无</p>")
+                parts.append(f'<div class="ko-kpi">{title}<b>暂无</b></div>')
                 continue
             value, origin, url = rows[key]
             rates = "同比 " + growth(value, prior(rows, key, True))
@@ -130,7 +139,9 @@ def dashboard(series, labels, annual, metric, cn):
                 f'<div class="ko-kpi"><span>{title}</span><b title="{value:,}">{amount(value)}</b>'
                 f'<small>{rates}</small><a target="_blank" rel="noopener noreferrer" href="{escape(url)}">{escape(origin)} ↗</a></div>'
             )
-        parts.append(f"<h4>{names[metric]} · 近 {len(dates)} 期</h4>")
+        parts.append(
+            f'<section class="ko-history"><h4>{names[metric]}趋势 · 近 {len(dates)} 期</h4>'
+        )
         for a, b in reversed(dates):
             value = rows[a, b, metric][0]
             width = float(abs(value) / vmax) * 100
@@ -141,7 +152,14 @@ def dashboard(series, labels, annual, metric, cn):
                 f'<div style="height:10px;width:{width:.3f}%;background:{color};border-radius:4px"></div></div>'
                 f"<b>{amount(value)}</b></div>"
             )
-        parts.append(insights(rows, start, end, cn, annual))
+        parts.append("</section>")
+        extra = insights(rows, start, end, cn, annual)
+        if extra:
+            parts.append(
+                '<section class="ko-quality"><h4>盈利与现金流</h4>'
+                + extra
+                + "</section>"
+            )
         parts.append("</div>")
     parts.append(
         "</div><small>按共同报告期展示，条长为绝对值，橙色为负数。缺可比基期显示 —。</small>"
@@ -256,60 +274,80 @@ def panel(tab, cn):
     market = "cn" if cn else "us"
     root = settings.KH_USER_DATA_DIR / "market-cache"
     user = tab._app.user_id
-    with gr.Row(elem_classes=["ko-search"]):
-        query = gr.Textbox(
-            label="代码、简称或拼音首字母",
-            visible=cn,
-            container=False,scale=4,min_width=190,
-            placeholder="例如 600519 或 比亚迪" if cn else "",
-        )
-        search = gr.Button("搜索公司" if cn else "加载已关注公司",min_width=108)
-        load = gr.Button("载入跟踪列表",min_width=120)
-    chosen = gr.Dropdown(
-        label="选择公司 · 最多四家",container=False,
-        choices=[],
-        multiselect=True,
-        max_choices=4,
-        interactive=True,
-    )
-    with gr.Row(elem_classes=["ko-actions"]):
-        go = gr.Button("查看业绩", variant="primary",min_width=84)
-        track = gr.Button("保存列表",min_width=84)
-        update = gr.Button("刷新数据" if cn else "重载指标",min_width=84)
-    status = gr.Markdown()
-    with gr.Tab("业绩与对比"):
-        with gr.Row():
-            period = gr.Radio(["单季", "年度"], value="单季", label="报告周期",container=False,min_width=140)
-            metric = gr.Radio(list(names), value=names[0], label="趋势指标",container=False,scale=2)
-        body = gr.HTML(
-            '<div class="ko-empty">选一家公司读业绩，或添加同行查看同一期间的变化。</div>'
-        )
-        gr.Markdown(
-            "来源为东方财富财务分析。营业收入与营业总收入分列口径不同。季度由同年累计值相减，金额单位为人民币。"
-            if cn
-            else "数据取自已保存的 SEC 指标。请先在核心业绩页逐家公司刷新。"
-        )
-    if cn:
-        original_reports(tab, chosen, user)
-    with gr.Tab("公告与重大事件"):
-        categories = (
-            ["财报", "业绩", "更正", "重大事项", "其他"]
-            if cn
-            else ["10-K", "10-Q", "8-K"]
-        )
-        category = gr.Radio(
-            ["全部", "未读", *categories], value="全部", label="检查范围"
-        )
-        with gr.Row():
-            refresh = gr.Button("检查最新公告", variant="primary")
-            mark = gr.Button("将当前列表标为已读")
-        gr.Markdown(
-            "手动刷新，每家公司最近最多 100 条。分类仅供筛选，请核对原文。"
-            if cn
-            else "手动查询 SEC 近期 10-K、10-Q、8-K，每类最多 8 条。"
-        )
-        events = gr.HTML()
-        snapshot = gr.State({})
+    with gr.Row(elem_classes=["ko-desk"]):
+        with gr.Column(scale=1, min_width=248, elem_classes=["ko-side"]):
+            gr.HTML('<div class="ko-side-heading">研究对象<span>最多 4 家</span></div>')
+            query = gr.Textbox(
+                label="代码、简称或拼音首字母",
+                visible=cn,
+                container=False,
+                elem_classes=["ko-entry"],
+                placeholder="例如 600519 或 比亚迪" if cn else "",
+            )
+            search = gr.Button(
+                "搜索公司" if cn else "加载已关注公司",
+                min_width=100,
+                elem_classes=["ko-find"] if cn else [],
+            )
+            chosen = gr.Dropdown(
+                label="已选公司",
+                choices=[],
+                multiselect=True,
+                max_choices=4,
+                interactive=True,
+            )
+            go = gr.Button("查看业绩", variant="primary")
+            with gr.Row(elem_classes=["ko-actions"]):
+                track = gr.Button("保存列表", min_width=80)
+                load = gr.Button("载入列表", min_width=80)
+            update = gr.Button("刷新数据" if cn else "重载指标", min_width=80)
+            status = gr.Markdown(elem_classes=["ko-status"])
+        with gr.Column(scale=3, min_width=280, elem_classes=["ko-content"]):
+            with gr.Tab("业绩与对比"):
+                with gr.Row(elem_classes=["ko-switches"]):
+                    period = gr.Radio(
+                        ["单季", "年度"],
+                        value="单季",
+                        label="报告周期",
+                        container=False,
+                        min_width=140,
+                    )
+                    metric = gr.Radio(
+                        list(names),
+                        value=names[0],
+                        label="趋势指标",
+                        container=False,
+                        scale=2,
+                    )
+                body = gr.HTML(
+                    '<div class="ko-empty">选一家公司读业绩，或添加同行查看同一期间的变化。</div>'
+                )
+                gr.Markdown(
+                    "来源为东方财富财务分析。营业收入与营业总收入分列口径不同。季度由同年累计值相减，金额单位为人民币。"
+                    if cn
+                    else "数据取自已保存的 SEC 指标。请先在核心业绩页逐家公司刷新。"
+                )
+            if cn:
+                original_reports(tab, chosen, user)
+            with gr.Tab("公告与重大事件"):
+                categories = (
+                    ["财报", "业绩", "更正", "重大事项", "其他"]
+                    if cn
+                    else ["10-K", "10-Q", "8-K"]
+                )
+                category = gr.Radio(
+                    ["全部", "未读", *categories], value="全部", label="检查范围"
+                )
+                with gr.Row():
+                    refresh = gr.Button("检查最新公告", variant="primary")
+                    mark = gr.Button("将当前列表标为已读")
+                gr.Markdown(
+                    "手动刷新，每家公司最近最多 100 条。分类仅供筛选，请核对原文。"
+                    if cn
+                    else "手动查询 SEC 近期 10-K、10-Q、8-K，每类最多 8 条。"
+                )
+                events = gr.HTML()
+                snapshot = gr.State({})
 
     def directory(owner, feed):
         tab.owner(owner)
@@ -343,14 +381,10 @@ def panel(tab, cn):
         note = (
             "已载入保存的公司。"
             if restore and kept
-            else (
-                "还没有保存的公司。"
-                if restore
-                else f"匹配 {len(hits)} 项，最多显示 80 项。"
-            )
+            else ("还没有保存的公司。" if restore else f"找到 {len(hits)} 项。")
         )
         if cn:
-            note += " 目录来自巨潮资讯，可能包含历史代码。"
+            note += " 巨潮资讯目录含历史代码。"
         if (
             not restore
             and q
