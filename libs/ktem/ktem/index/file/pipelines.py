@@ -183,13 +183,18 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
                 stmt = stmt.where(self.Source.user == self.user_id)
             rows = session.execute(stmt).all()
         chunk_ids = [row.target_id for row in rows]
-        if kwargs.get("filing_scope", True) and len(doc_ids) > 1:
-            from .filing_scope import scoped_filings, source_from
+        original_query = kwargs.get("original_query", text)
+        if kwargs.get("filing_scope", True) and (
+            len(doc_ids) > 1 or (
+                any(row.name and row.name.startswith("CN-") for row in rows)
+            )
+        ):
+            from .filing_scope import scoped_filings, source_from, words
 
             names = {row.source_id: row.name for row in rows}
             source_ids = {
                 row.source_id: row.target_id for row in reversed(rows)
-                if row.name and row.name.startswith("SEC-")
+                if row.name and row.name.startswith(("SEC-", "CN-"))
             }
             metadata = {}
             if source_ids:
@@ -200,7 +205,18 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
                 source_id: source_from(name or "", metadata.get(source_ids.get(source_id)))
                 for source_id, name in names.items()
             }
+            chinese_sources = [source for source in sources.values() if source and source.market == "CN-A"]
+            if chinese_sources and (
+                len(chinese_sources) == len(sources)
+                or any(source.mentioned_in(f" {words(original_query)} ", original_query) for source in chinese_sources)
+            ):
+                text = original_query
             doc_ids = scoped_filings(text, sources)
+            if chinese_sources and len(chinese_sources)==len(sources):
+                from .filing_scope import chinese_metric
+                term=chinese_metric(original_query)
+                if term and len({s.issuer for s in chinese_sources})==1:
+                    text = chinese_sources[0].issuer+" "+term
             selected = set(doc_ids)
             chunk_ids = [row.target_id for row in rows if row.source_id in selected]
         if scope_start is not None:

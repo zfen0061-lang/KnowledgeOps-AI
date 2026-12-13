@@ -128,9 +128,12 @@ class FullQAPipeline(BaseReasoning):
         docs, doc_ids = [], []
         plot_docs = []
 
+        from ktem.index.file.pipelines import DocumentRetrievalPipeline
+
         for idx, retriever in enumerate(self.retrievers):
             retriever_node = self._prepare_child(retriever, f"retriever_{idx}")
-            retriever_docs = retriever_node(text=query)
+            options = {"original_query": message} if isinstance(retriever, DocumentRetrievalPipeline) else {}
+            retriever_docs = retriever_node(text=query, **options)
             if query != message and not AnswerWithNumberedSources.eligible_evidence(message, retriever_docs):
                 retriever_docs = retriever_node(text=message)
 
@@ -293,6 +296,18 @@ class FullQAPipeline(BaseReasoning):
         # should populate the context
         docs, infos = self.retrieve(message, history)
         print(f"Got {len(docs)} retrieved documents")
+
+        if docs and conv_id and conv_id.startswith("issuer-CN."):
+            from ktem.research.china_reports import verified_revenue
+            from ktem.research.markets import Feeds
+            from theflow.settings import settings as app_settings
+
+            verified = verified_revenue(message, docs, Feeds(app_settings.KH_USER_DATA_DIR / "market-cache"))
+            if verified:
+                yield from infos
+                answer = Document(channel="chat", content=verified)
+                yield answer
+                return answer
 
         if any(doc.metadata.get("sec_cik") for doc in docs):
             from ktem.research.qa import find_company_fact

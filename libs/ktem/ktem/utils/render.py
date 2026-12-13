@@ -37,6 +37,24 @@ def get_header(doc: RetrievedDocument) -> str:
     return header.strip()
 
 
+def filing_source_link(doc: RetrievedDocument) -> str:
+    source = doc.metadata.get("source_url") or ""
+    if source.startswith("https://www.sec.gov/Archives/edgar/data/"):
+        label = "查看 SEC 英文原件"
+    elif source.startswith("https://static.cninfo.com.cn/finalpage/"):
+        label = "查看巨潮资讯公告原件"
+        page = str(doc.metadata.get("physical_page") or "")
+        if page.isdigit() and 0 < int(page) < 10000:
+            source = source.split("#")[0] + "#page=" + page
+            label += f" · 第 {page} 页"
+    else:
+        return ""
+    return (
+        f'<p><a href="{escape(source, quote=True)}" target="_blank" '
+        f'rel="noopener noreferrer">{label}</a></p>'
+    )
+
+
 class Render:
     """Default text rendering into HTML for the UI"""
 
@@ -83,7 +101,6 @@ class Render:
         pdf_path = doc.metadata.get("file_path", "")
 
         if not os.path.isfile(pdf_path):
-            print(f"pdf-path: {pdf_path} does not exist")
             return html_content
 
         is_pdf = doc.metadata.get("file_type", "") == "application/pdf"
@@ -151,7 +168,7 @@ class Render:
 
         return Render.collapsible(
             header=Render.preview(header, doc),
-            content=doc_content,
+            content=doc_content + filing_source_link(doc),
             open=open_collapsible,
         )
 
@@ -227,17 +244,8 @@ class Render:
         rendered_doc_content = (
             f"<div class='evidence-content'>{rendered_doc_content}</div>"
         )
-        source = doc.metadata.get("source_url", "")
-        if source.startswith("https://www.sec.gov/Archives/edgar/data/"):
-            from html import escape
-
-            rendered_doc_content += (
-                f'<p><a href="{escape(source, quote=True)}" target="_blank" '
-                'rel="noopener noreferrer">查看 SEC 英文原件</a></p>'
-            )
-
         return Render.collapsible(
             header=rendered_header,
-            content=rendered_score + rendered_doc_content,
+            content=rendered_score + rendered_doc_content + filing_source_link(doc),
             open=open_collapsible,
         )

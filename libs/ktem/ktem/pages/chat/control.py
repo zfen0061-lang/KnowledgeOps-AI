@@ -5,6 +5,7 @@ from copy import deepcopy
 import gradio as gr
 from ktem.app import BasePage
 from ktem.db.models import Conversation, User, engine
+from ktem.research.conversations import is_company_chat
 from sqlmodel import Session, or_, select
 
 import flowsettings
@@ -286,6 +287,8 @@ class ConversationControl(BasePage):
             statement = select(Conversation).where(Conversation.id == conversation_id)
             result = session.exec(statement).one()
 
+            if is_company_chat(conversation_id) and result.user != user_id:
+                raise gr.Error("公司对话仅供本人管理。")
             session.delete(result)
             session.commit()
 
@@ -335,7 +338,7 @@ class ConversationControl(BasePage):
                     else "<h5><b>No evidence found.</b></h5>"
                 )
                 plot_data = plot_history[-1] if plot_history else None
-                state = result.data_source.get("state", STATE)
+                state = result.data_source.get("state") or deepcopy(STATE)
 
             except Exception as e:
                 logger.warning(e)
@@ -348,8 +351,24 @@ class ConversationControl(BasePage):
                 plot_history = []
                 info_panel = ""
                 plot_data = None
-                state = STATE
+                state = deepcopy(STATE)
                 is_conv_public = False
+
+        if is_company_chat(id_):
+            if user_id != result.user:
+                raise gr.Error("公司对话仅供本人查看。")
+            selected = {}
+            try:
+                index, ids = self._app.research_page.chat_scope(user_id, id_)
+            except gr.Error:
+                # A removed filing or watchlist entry must not erase chat history.
+                info_panel = "当前财报不可用。请检查已导入的文件或公司关注状态。"
+            else:
+                selector = getattr(self._app.chat_page, f"_index_{index.id}")
+                files, _ = selector.load_files(ids, user_id)
+                selected[str(index.id)] = ("select", files, user_id)
+                if not chats:
+                    info_panel = "本对话只检索这家公司已导入的财报。"
 
         indices = []
         for index in self._app.index_manager.indices:
@@ -397,6 +416,8 @@ class ConversationControl(BasePage):
         with Session(engine) as session:
             statement = select(Conversation).where(Conversation.id == conversation_id)
             result = session.exec(statement).one()
+            if is_company_chat(conversation_id) and result.user != user_id:
+                raise gr.Error("公司对话仅供本人管理。")
             result.name = new_name
             session.add(result)
             session.commit()

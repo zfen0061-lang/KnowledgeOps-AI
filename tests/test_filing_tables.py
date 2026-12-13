@@ -24,6 +24,14 @@ META = {
 
 
 class FilingTableTests(unittest.TestCase):
+    def test_cninfo_link_in_both_evidence_panels(self):
+        from ktem.utils.render import Render
+
+        url = "https://static.cninfo.com.cn/finalpage/2026-04-17/fixture.PDF"
+        doc = RetrievedDocument(text="营业收入", score=0.5, metadata={"source_url": url})
+        for render in (Render.collapsible_with_header, Render.collapsible_with_header_score):
+            self.assertIn(f'href="{url}"', render(doc))
+
     def test_preview_uses_physical_page_and_the_bundled_language_model(self):
         from ktem.utils.render import Render
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ktem.research.financials import Fact, annuals, comparisons, quarters
+from ktem.research.overview import overview_html
 from ktem.research.store import ResearchStore
 
 
@@ -55,6 +56,38 @@ class FinancialTests(unittest.TestCase):
         self.assertEqual(
             quarters([*self.totals, direct], "Revenue")[0].inputs, (direct,)
         )
+
+    def test_overview_separates_annual_and_quarterly_comparisons(self):
+        prior = fact("2022-07-01", "2023-06-30", 500)
+        facts = [prior, *self.totals]
+        annual = overview_html(comparisons(facts, annual=True), annual=True)
+        self.assertIn("同比 +32.00%", annual)
+        self.assertNotIn("环比", annual)
+        quarter = overview_html(comparisons(facts))
+        self.assertIn("环比 +21.05%", quarter)
+        self.assertIn("差额推算", quarter)
+        self.assertIn(self.totals[-1].source, quarter)
+        self.assertIn("230 美元", quarter)
+
+    def test_overview_matches_dates_and_handles_losses(self):
+        def profit(start, end, value):
+            return replace(fact(start, end, value), metric="Net income", concept="NetIncomeLoss")
+
+        facts = [
+            fact("2024-04-01", "2024-06-30", 0),
+            fact("2024-07-01", "2024-09-30", 125_000_000),
+            profit("2024-04-01", "2024-06-30", -100),
+            profit("2024-07-01", "2024-09-30", 123),
+            replace(fact("2024-07-03", "2024-09-30", 987), metric="Operating cash flow",
+                    concept="NetCashProvidedByUsedInOperatingActivities"),
+        ]
+        result = overview_html(comparisons(facts))
+        self.assertIn("1.25 亿美元", result)
+        self.assertIn("环比 基期为零", result)
+        self.assertIn("环比 扭亏为盈", result)
+        self.assertIn("本期暂无数据", result)
+        self.assertNotIn("987", result)
+        self.assertIn("暂无单季业绩", overview_html([]))
 
     def test_no_derivation_across_missing_or_different_start(self):
         rows = [

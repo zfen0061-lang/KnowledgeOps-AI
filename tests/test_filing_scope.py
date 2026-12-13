@@ -51,3 +51,24 @@ class FilingScopeTests(unittest.TestCase):
         }
         self.assertEqual(scoped_filings("Apple FY2024 net income", sources), ["fy2024", "misc"])
         self.assertEqual(scoped_filings("Compare Apple FY2024 net income", sources), list(sources))
+
+    def test_a_share_names_and_explicit_codes_scope_native_queries(self):
+        sources = {
+            "moutai2024": source_from("CN-SSE-600519.pdf", {
+                "company_name": "贵州茅台", "market": "CN-A", "stock_code": "600519",
+                "period_end": "2024-12-31", "report_type": "annual_report_summary",
+            }),
+            "moutai2025": source_from("CN-SSE-600519.pdf", {
+                "company_name": "贵州茅台", "market": "CN-A", "stock_code": "600519",
+                "period_end": "2025-12-31", "report_type": "annual_report_summary",
+            }),
+            "byd": source_from("CN-SZSE-002594.pdf", {
+                "company_name": "比亚迪", "market": "CN-A", "stock_code": "002594",
+                "period_end": "2025-12-31", "report_type": "annual_report_summary",
+            }),
+        }
+        self.assertEqual(scoped_filings("贵州茅台 2025 年度营业收入", sources), ["moutai2025"])
+        self.assertEqual(scoped_filings("002594 2025 财年的营收", sources), ["byd"])
+        self.assertEqual(scoped_filings("查询 002594.SZ 营业收入", sources), ["byd"])
+        self.assertEqual(scoped_filings("营收超过600519万元的公司", sources), list(sources))
+        self.assertEqual(scoped_filings("对比贵州茅台和比亚迪营业收入", sources), list(sources))

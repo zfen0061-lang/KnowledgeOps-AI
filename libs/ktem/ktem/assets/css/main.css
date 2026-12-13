@@ -456,3 +456,69 @@ div.markmap {
   display: grid;
   place-items: center;
 }
+
+/* Company research */
+#research-tab {
+  --ko-accent: #116e64;
+  --ko-muted: #536978;
+  --ko-tint: #f1f7f6;
+  --ko-stroke: #dce8e6;
+  padding: clamp(10px, 2vw, 30px);
+  max-width: 1480px;
+  margin: auto;
+}
+.dark #research-tab {
+  --ko-accent: #74daca;
+  --ko-muted: #afc5c7;
+  --ko-tint: #193333;
+  --ko-stroke: #365355;
+}
+#research-tab .ko-heading {
+  display:flex; align-items:baseline; gap:16px; flex-wrap:wrap;
+  padding: 6px 0 12px;
+}
+#research-tab .ko-heading strong {font-size:25px;letter-spacing:.04em}
+#research-tab .ko-heading span, #research-tab small {color:var(--ko-muted)}
+#research-tab .ko-markets label {border-radius:20px; padding:8px 26px}
+#research-tab label:has(input[type=radio]:checked) {background:#116e64!important;color:white!important;border-color:#116e64!important}
+#research-tab label:has(input[type=radio]:checked) span {color:white!important}
+#research-tab label:has(input[type=radio]) {box-shadow:none!important}
+#research-tab .ko-search,#research-tab .ko-actions {gap:8px;align-items:center}
+#research-tab .ko-space button.secondary {border:1px solid var(--ko-stroke);background:var(--ko-tint);color:var(--ko-accent);box-shadow:none}
+#research-tab .ko-space textarea {background:var(--background-fill-primary);border:1px solid var(--ko-stroke);padding:10px 14px!important}
+#research-tab .ko-search button {height:42px;max-height:42px}
+#research-tab .ko-company:only-child {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:18px}
+#research-tab .ko-company:only-child > :not(.ko-kpi) {grid-column:1/-1}
+#research-tab .ko-company:only-child .ko-kpi {display:flex;flex-direction:column;align-items:start}
+#research-tab .ko-company:only-child .ko-kpi b {font-size:24px}
+#research-tab .ko-space {gap:16px; margin-top:8px}
+#research-tab button.primary {background:#116e64;color:white;border:1px solid #116e64;border-radius:10px}
+#research-tab button.primary:hover {background:#09574f}
+#research-tab button.selected {color:var(--ko-accent);border-bottom:2px solid var(--ko-accent)}
+#research-tab .ko-company {
+  background:var(--background-fill-primary); padding:18px;
+  border:1px solid var(--ko-stroke); border-radius:16px;
+  box-shadow:0 4px 14px #19363708; font-variant-numeric:tabular-nums;
+}
+#research-tab .ko-company h3 {font-size:21px; margin:4px 0 12px}
+#research-tab .ko-company h4 {margin:18px 0 10px}
+#research-tab .ko-company a,#research-tab .ko-company summary {color:var(--ko-accent);font-size:12px;cursor:pointer}
+#research-tab .ko-kpi {display:grid;grid-template-columns:1fr auto; gap:4px;padding:10px 0;border-bottom:1px solid var(--ko-stroke)}
+#research-tab .ko-kpi b {font-size:20px;text-align:right}
+#research-tab .ko-kpi small {grid-column:1/-1}
+#research-tab .ko-kpi a {grid-column:1/-1}
+#research-tab .ko-ratios,#research-tab .ko-empty,#research-tab .ko-tip {background:var(--ko-tint);padding:14px;border-radius:12px;margin-top:16px}
+#research-tab .ko-ratios div {display:flex;justify-content:space-between;gap:10px;line-height:1.95;font-size:14px}
+#research-tab .ko-empty {padding:32px;text-align:center;color:var(--ko-muted)}
+@media(max-width:640px){
+  #research-tab .ko-actions button {font-size:14px;padding:6px 3px!important;white-space:nowrap}
+  #research-tab .tab-nav button {font-size:13px;padding:7px 6px!important}
+  .gradio-container .tabs > .tab-nav {flex-wrap:wrap!important}
+  .gradio-container .tabs > .tab-nav button {padding-inline:7px;font-size:13px}
+  #research-tab .ko-company:only-child {display:block}
+  #research-tab .ko-space label:has(input[type=radio]) {padding:6px 8px}
+  #research-tab .ko-space label:has(input[type=radio]) span {font-size:12px}
+  #research-tab .ko-company {padding:12px}
+  #research-tab .ko-heading span {display:none}
+  #research-tab .ko-space {gap:8px}
+}

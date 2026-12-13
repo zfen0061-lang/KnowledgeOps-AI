@@ -15,6 +15,8 @@ V3 introduces opt-in table-aware indexing, parent context and structured financi
 | Area | What KnowledgeOps AI adds |
 | --- | --- |
 | Company research | Search by ticker or company name, resolve SEC CIKs, maintain a watchlist and discover 10-K, 10-Q and 8-K filings. |
+| A-share financials | Search the CNINFO directory and load historical CNY figures and announcements on demand from Eastmoney. Directory entries can include historical codes. Select one issuer to discover and import recent Chinese periodic reports from CNINFO into a scoped conversation. |
+| Trends and comparisons | Compare up to four companies within a market using matching start and end dates. Review quarterly or annual trends and mark announcements read on demand. |
 | Filing ingestion | Import selected EDGAR filings through Kotaemon, track import status and deduplicate by accession within each owner and collection. Preserve form, fiscal period, original URL and source metadata. |
 | Financial comparisons | Use SEC Company Facts for reported values and calculate comparable quarterly figures, growth rates and margins in Python. Store the source accession and distinguish reported facts from derived values. |
 | Chinese research | Search English filings from Chinese questions, answer in Chinese, and keep citations linked to the underlying source. Generate and reopen Chinese research reports with financial figures, management and risk excerpts, and separately labeled model interpretation. |
@@ -73,6 +75,8 @@ The default embedding and reranking models run locally with FastEmbed. Configure
 1. Open **Company Research** (公司研究), search for **NVDA** and add it to your watchlist.
 2. Discover filings, import a 10-K and a 10-Q, and refresh the quarterly facts.
 3. Generate a research report and open it again from Saved Reports.
+
+See the [company research guide](docs/COMPANY-RESEARCH.zh-CN.md) and [A-share data notes](docs/A-SHARE.zh-CN.md) for the separate market workflows. The public web feeds can change. Verify licensing before external deployment. Persist the user data directory for cached market data, comparison lists and read markers.
 4. Open **AI Chat** and ask a question in Chinese about the imported filings. Open its citation to inspect the underlying English passage.
 5. For other subjects, create a collection under **Knowledge Base & Models**, restart to load it and upload your own files in **Document Management**.
 

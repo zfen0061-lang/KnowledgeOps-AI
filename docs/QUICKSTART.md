@@ -1,5 +1,7 @@
 # Quickstart
 
+For the earnings overview, private company conversations and local A-share pilot, see the [Chinese company research guide](COMPANY-RESEARCH.zh-CN.md).
+
 ## V3 experimental options
 
 Set the switches below in a separate evaluation workspace before importing filings. Configure `DATABASE_URL` for a dedicated MySQL database and `KH_APP_DATA_DIR` for a new local state directory. Defaults are false. Older collections continue to work with their current vectors.

@@ -1,0 +1,24 @@
+[
+  {
+    "exchange": "SSE",
+    "stock_code": "600519",
+    "company_name": "贵州茅台",
+    "period_end": "2025-12-31",
+    "report_type": "annual_report_summary",
+    "disclosure_date": "2026-04-17",
+    "announcement_id": "1225114731",
+    "source_url": "https://static.cninfo.com.cn/finalpage/2026-04-17/1225114731.PDF",
+    "sha256": "62c95632c49ae215d8b013e61b67165ae0651c8bf03e64537ef1e16d851c02ea"
+  },
+  {
+    "exchange": "SZSE",
+    "stock_code": "002594",
+    "company_name": "比亚迪",
+    "period_end": "2025-12-31",
+    "report_type": "annual_report_summary",
+    "disclosure_date": "2026-03-28",
+    "announcement_id": "1225045350",
+    "source_url": "https://static.cninfo.com.cn/finalpage/2026-03-28/1225045350.PDF",
+    "sha256": "150f61345e6546fee8fe27f8307fe6c06bd67ec44a3dd77bd080b7edd0f8e8bb"
+  }
+]

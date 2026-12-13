@@ -120,6 +120,35 @@ class MySQLIntegrationTests(unittest.TestCase):
         self.assertEqual([doc.doc_id for doc in results], ["child-b"])
         self.assertGreater(results[0].metadata["lexical_score"], 0)
 
+    def test_reopen_private_company_chats_with_concurrent_first_open(self):
+        from ktem.db.models import Conversation
+        from ktem.research.conversations import open_company_chat
+        from sqlmodel import Session
+
+        first = "SEC.8001"
+        other = "SEC.8002"
+
+        def open_first(_):
+            return open_company_chat(self.engine, "chat-a", 7, first, "FIRST", ["doc-1"])
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            sessions = list(pool.map(open_first, range(4)))
+        self.assertEqual(len(set(sessions)), 1)
+        with Session(self.engine) as db:
+            chat = db.get(Conversation, sessions[0])
+            self.assertFalse(chat.is_public)
+            chat.data_source = {**chat.data_source, "messages": [["利润？", "样例"]]}
+            db.add(chat)
+            db.commit()
+        second = open_company_chat(self.engine, "chat-a", 7, other, "OTHER", ["doc-2"])
+        private = open_company_chat(self.engine, "chat-b", 7, first, "FIRST", ["doc-3"])
+        other_index = open_company_chat(self.engine, "chat-a", 8, first, "FIRST", ["doc-4"])
+        self.assertEqual(len({sessions[0], second, private, other_index}), 4)
+        with Session(self.engine) as db:
+            restored = db.get(Conversation, open_first(None))
+            self.assertEqual(restored.data_source["messages"], [["利润？", "样例"]])
+            self.assertNotIn("messages", db.get(Conversation, second).data_source)
+
     def test_watchlist_facts_reports_and_sync(self):
         from ktem.research.financials import Fact
         from ktem.research.sec import Company

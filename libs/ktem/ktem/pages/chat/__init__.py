@@ -17,6 +17,7 @@ from ktem.reasoning.prompt_optimization.suggest_conversation_name import (
 from ktem.reasoning.prompt_optimization.suggest_followup_chat import (
     SuggestFollowupQuesPipeline,
 )
+from ktem.research.conversations import is_company_chat
 from plotly.io import from_json
 from sqlmodel import Session, select
 from theflow.settings import settings as flowsettings
@@ -413,6 +414,57 @@ class ChatPage(BasePage):
             plot = gr.update(visible=False)
         return plot
 
+    def conversation_outputs(self):
+        return [
+            self.chat_control.conversation_id,
+            self.chat_control.conversation,
+            self.chat_control.conversation_rn,
+            self.chat_panel.chatbot,
+            self.followup_questions,
+            self.info_panel,
+            self.state_plot_panel,
+            self.state_retrieval_history,
+            self.state_plot_history,
+            self.chat_control.cb_is_public,
+            self.state_chat,
+            *self._indices_input,
+        ]
+
+    def bind_company_controls(self):
+        # Keep the file controls consistent with the server-enforced scope.
+        controls = [self.chat_control.cb_is_public]
+        for index in self._app.index_manager.indices:
+            selector = getattr(self, f"_index_{index.id}", None)
+            if hasattr(selector, "mode") and hasattr(selector, "selector"):
+                controls.extend([selector.mode, selector.selector])
+
+        def enable_file_selection(conversation_id):
+            editable = not is_company_chat(conversation_id)
+            return [gr.update(interactive=editable) for _ in controls]
+
+        self.chat_control.conversation_id.change(
+            enable_file_selection, inputs=self.chat_control.conversation_id,
+            outputs=controls, show_progress="hidden",
+        )
+
+    def bind_company_chat(self, button, watchlist, open_chat):
+        def resume(user, cik):
+            conversation_id = open_chat(user, cik)
+            control = self.chat_control
+            values = list(control.select_conv(conversation_id, user))
+            values[1] = gr.update(
+                value=conversation_id, choices=control.load_chat_history(user)
+            )
+            return (*values, gr.update(selected="chat-tab"), {})
+
+        button.click(
+            resume,
+            inputs=[self._app.user_id, watchlist],
+            outputs=[*self.conversation_outputs(), self._app.tabs, self.chat_panel.text_input],
+        ).success(
+            self._json_to_plot, inputs=self.state_plot_panel, outputs=self.plot_panel
+        ).success(fn=None, js=chat_input_focus_js)
+
     def on_register_events(self):
         # first index paper recommendation
         if KH_DEMO_MODE and len(self._indices_input) > 0:
@@ -490,7 +542,7 @@ class ChatPage(BasePage):
             )
             .success(
                 fn=self.check_and_suggest_name_conv,
-                inputs=self.chat_panel.chatbot,
+                inputs=[self.chat_panel.chatbot, self.chat_control.conversation_id],
                 outputs=[
                     self.chat_control.conversation_rn,
                     self._conversation_renamed,
@@ -709,20 +761,7 @@ class ChatPage(BasePage):
             self.chat_control.conversation.select(
                 self.chat_control.select_conv,
                 inputs=[self.chat_control.conversation, self._app.user_id],
-                outputs=[
-                    self.chat_control.conversation_id,
-                    self.chat_control.conversation,
-                    self.chat_control.conversation_rn,
-                    self.chat_panel.chatbot,
-                    self.followup_questions,
-                    self.info_panel,
-                    self.state_plot_panel,
-                    self.state_retrieval_history,
-                    self.state_plot_history,
-                    self.chat_control.cb_is_public,
-                    self.state_chat,
-                ]
-                + self._indices_input,
+                outputs=self.conversation_outputs(),
                 show_progress="hidden",
             )
             .then(
@@ -900,12 +939,17 @@ class ChatPage(BasePage):
         file_ids = []
         used_command = None
 
+        first_selector_choices = first_selector_choices or []
         first_selector_choices_map = {
             item[0]: item[1] for item in first_selector_choices
         }
 
         # get all file names with pattern @"filename" in input_str
         mentions, chat_input_text = get_mentions_regex(chat_input_text)
+        if is_company_chat(conv_id) and (
+            mentions or chat_input.get("files") or get_urls(chat_input_text)[0]
+        ):
+            raise gr.Error("公司对话只查该公司的财报。请新建普通对话添加其他资料。")
 
         # check if web search command is in file_names
         if WEB_SEARCH_COMMAND in mentions:
@@ -1009,6 +1053,8 @@ class ChatPage(BasePage):
             return gr.update(visible=True), gr.update(visible=False)
 
     def on_set_public_conversation(self, is_public, convo_id):
+        if is_public and is_company_chat(convo_id):
+            raise gr.Error("公司对话仅供本人查看。")
         if not convo_id:
             gr.Warning("No conversation selected")
             return
@@ -1103,6 +1149,11 @@ class ChatPage(BasePage):
             gr.Warning("No conversation selected")
             return
 
+        # A late stream must never overwrite another company's conversation.
+        origin = state["app"].pop("answer_conversation_id", convo_id)
+        if origin != convo_id:
+            raise gr.Error("对话已经切换，未将这条回答写入当前对话。")
+
         # if not regen, then append the new message
         if not state["app"].get("regen", False):
             retrival_history = retrival_history + [retrieval_msg]
@@ -1132,6 +1183,8 @@ class ChatPage(BasePage):
             data_source = result.data_source
             old_selecteds = data_source.get("selected", {})
             is_owner = result.user == user_id
+            if is_company_chat(convo_id) and not is_owner:
+                raise gr.Error("公司对话仅供本人使用。")
 
             # Write down to db
             result.data_source = {
@@ -1191,6 +1244,7 @@ class ChatPage(BasePage):
         command_state: str | None,
         user_id: int,
         *selecteds,
+        company_scope=None,
     ):
         """Create the pipeline from settings
 
@@ -1247,7 +1301,14 @@ class ChatPage(BasePage):
         # get retrievers
         retrievers = []
 
-        if command_state == WEB_SEARCH_COMMAND:
+        if company_scope is not None:
+            index, file_ids = company_scope
+            retrievers = index.get_retriever_pipelines(
+                settings, user_id, ("select", file_ids, user_id)
+            )
+            if not retrievers:
+                raise gr.Error("没有可检索的公司财报，请重新导入。")
+        elif command_state == WEB_SEARCH_COMMAND:
             # set retriever for web search
             if not WebSearch:
                 raise ValueError("Web search back-end is not available.")
@@ -1316,9 +1377,12 @@ class ChatPage(BasePage):
         if chat_output:
             chat_state["app"]["regen"] = True
 
+        company_scope = None
+        if is_company_chat(conversation_id):
+            company_scope = self._app.research_page.chat_scope(user_id, conversation_id)
         llm_query = prepare_llm_query(
             display_input,
-            has_selected_files=self._has_selected_files(user_id, *selecteds),
+            has_selected_files=company_scope is not None or self._has_selected_files(user_id, *selecteds),
             default_question=DEFAULT_QUESTION,
         )
 
@@ -1336,9 +1400,11 @@ class ChatPage(BasePage):
             command_state,
             user_id,
             *selecteds,
+            company_scope=company_scope,
         )
         print("Reasoning state", reasoning_state)
         pipeline.set_output_queue(queue)
+        chat_state["app"]["answer_conversation_id"] = conversation_id
 
         text, refs, plot, plot_gr = "", "", None, gr.update(visible=False)
         msg_placeholder = getattr(
@@ -1407,7 +1473,9 @@ class ChatPage(BasePage):
                 chat_state,
             )
 
-    def check_and_suggest_name_conv(self, chat_history):
+    def check_and_suggest_name_conv(self, chat_history, conversation_id=None):
+        if is_company_chat(conversation_id):
+            return gr.update(), False
         suggest_pipeline = SuggestConvNamePipeline()
         new_name = gr.update()
         renamed = False

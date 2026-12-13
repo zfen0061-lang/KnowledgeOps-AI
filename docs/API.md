@@ -39,6 +39,8 @@ The SEC client uses public GET endpoints with a `User-Agent` set by `SEC_USER_AG
 
 The [SEC client](../libs/ktem/ktem/research/sec.py) performs the requests. The [research workflow](../libs/ktem/ktem/research/workflow.py) imports filings and assembles reports. The [financial calculations](../libs/ktem/ktem/research/financials.py) resolve reported facts and compute period comparisons. The [storage layer](../libs/ktem/ktem/research/store.py) persists the watchlist, import records, facts and reports.
 
+For the A-share public filing pilot and the separate company directory, disclosure and structured data integrations, see the [Chinese A-share guide](A-SHARE.zh-CN.md).
+
 ## Verification
 
 The DeepSeek request contract was tested with mocked HTTP. Provider precedence and runtime credential loading were checked with test keys. The SEC path was exercised with live public NVDA filings. See [Evaluation](EVALUATION.md) for what was measured and which checks still need live provider credentials.
