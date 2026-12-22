@@ -9,7 +9,7 @@ import gradio as gr
 import httpx
 from theflow.settings import settings
 
-from . import china_reports, sec
+from . import china_reports, screen, sec
 from .conversations import open_company_chat
 from .markets import CN, US, Feeds, cn_series, save, us_series
 
@@ -37,6 +37,14 @@ def growth(value, base):
     if base <= 0:
         return "基期非正"
     return f"{(value / base - 1) * 100:+.2f}%"
+
+
+def signed_growth(value, base):
+    text = growth(value, base)
+    if base is None or base <= 0 or value == base:
+        return "0.00%" if text == "+0.00%" else text
+    style = "ko-gain" if value > base else "ko-loss"
+    return f'<span class="{style}">{text}</span>'
 
 
 def amount(value):
@@ -112,8 +120,24 @@ def dashboard(series, labels, annual, metric, cn):
     parts = [
         f'<div class="ko-summary"><strong>{title}</strong><span>最近共同期间 {start} 至 {end}</span><em>{unit}</em></div>'
     ]
+    parts.append('<button type="button" class="ko-attach">✧ 带入业绩提问</button>')
     if any(max(periods) != common[0] for periods in sets):
         parts.append("<p>各家公司披露进度不同，已回到最近共同期间。</p>")
+    if len(series)>1 and cn:
+        parts.append('<div class="ko-matrix"><table><thead><tr><th>同一报告期</th><th>营收</th><th>同比</th><th>归母净利</th><th>同比</th><th>经营现金流</th></tr></thead><tbody>')
+        for code, rows in series.items():
+            cells = [escape(labels[code])]
+            for i in range(3):
+                key = start, end, i
+                if key not in rows:
+                    cells.extend(["—"] * (2 if i < 2 else 1))
+                    continue
+                value = rows[key][0]
+                cells.append(amount(value))
+                if i < 2:
+                    cells.append(signed_growth(value,prior(rows,key,True)))
+            parts.append("<tr>"+"".join(f"<td>{cell}</td>" for cell in cells)+"</tr>")
+        parts.append("</tbody></table></div>")
     dates = common[: 6 if annual else 8]
     vmax = (
         max(abs(rows[a, b, metric][0]) for rows in series.values() for a, b in dates)
@@ -132,9 +156,9 @@ def dashboard(series, labels, annual, metric, cn):
                 parts.append(f'<div class="ko-kpi">{title}<b>暂无</b></div>')
                 continue
             value, origin, url = rows[key]
-            rates = "同比 " + growth(value, prior(rows, key, True))
+            rates = "同比 " + signed_growth(value, prior(rows, key, True))
             if not annual:
-                rates += " · 环比 " + growth(value, prior(rows, key, False))
+                rates += " · 环比 " + signed_growth(value, prior(rows, key, False))
             parts.append(
                 f'<div class="ko-kpi"><span>{title}</span><b title="{value:,}">{amount(value)}</b>'
                 f'<small>{rates}</small><a target="_blank" rel="noopener noreferrer" href="{escape(url)}">{escape(origin)} ↗</a></div>'
@@ -145,7 +169,7 @@ def dashboard(series, labels, annual, metric, cn):
         for a, b in reversed(dates):
             value = rows[a, b, metric][0]
             width = float(abs(value) / vmax) * 100
-            color = "#b75b39" if value < 0 else "#15877c"
+            color = "#09815d" if value < 0 else "#cb3348"
             parts.append(
                 f'<div style="display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:6px">'
                 f'<small>{b}</small><div style="background:#8995a322;border-radius:4px">'
@@ -184,20 +208,21 @@ def cn_scope(tab, owner, code):
 
 
 def original_reports(tab, chosen, user):
-    with gr.Tab("财报原文与问答"):
+    with gr.Tab("财报原文与问答") as report_tab:
         gr.Markdown(
-            "上方只选一家公司。可导入近三年定期报告，原文存入财报知识库。对话检索这家公司所有已导入的定期报告。"
+            "选一家 A 股公司，打开这里自动查找近三年报告。只看数字可直接去 AI 问答，不用下载。进入原文对话时，系统会保存所选 PDF 和索引，并检索本公司已收录的全部报告。"
         )
-        search = gr.Button("查找定期报告")
+        search = gr.Button("刷新报告列表")
         reports = gr.Dropdown(
-            label="选择报告 · 首次体验建议选季度报告或年报摘要",
+            label="选择报告 · 默认最新一期",
             choices=[],
             interactive=True,
         )
         with gr.Row():
-            add = gr.Button("导入所选 PDF")
-            ask = gr.Button("进入公司对话", variant="primary")
+            add = gr.Button("仅收藏到知识库")
+            ask = gr.Button("自动准备并问财报", variant="primary")
         status = gr.Markdown()
+        link = gr.Markdown()
         state = gr.State({})
 
     def single(codes):
@@ -217,6 +242,10 @@ def original_reports(tab, chosen, user):
             raise gr.Error("无法加载巨潮资讯定期报告，请稍后重试。") from exc
         stored = china_reports.sources(engine, owner, tab.chat_index(), code)
         known = {r["announcement_id"] for r in stored.values()}
+        rows = dict(sorted(rows.items(), key=lambda kv: (
+            kv[1]["period_end"], kv[1]["disclosure_date"],
+            "摘要" not in kv[1]["title"], kv[0]
+        ), reverse=True))
         options = [
             (
                 f"{r['disclosure_date']} · {r['title']}"
@@ -249,11 +278,15 @@ def original_reports(tab, chosen, user):
             ) from exc
         return f"已就绪 · {row['period_end']} · [核对巨潮资讯原文]({row['source_url']})"
 
-    def resume_company(owner, codes):
+    def resume_company(owner, codes, key, snap):
         from ktem.db.engine import engine
 
         owner = tab.owner(owner)
         code = single(codes)
+        if key:
+            add_report(owner, codes, key, snap)
+        elif snap.get("rows"):
+            raise gr.Error("请选择一份报告。")
         records = cn_scope(tab, owner, code)
         label = next(iter(records.values()))["company_name"]
         return open_company_chat(
@@ -266,7 +299,18 @@ def original_reports(tab, chosen, user):
     )
     search.click(find_reports, [user, chosen], [reports, state, status])
     add.click(add_report, [user, chosen, reports, state], status, concurrency_limit=1)
-    tab._app.chat_page.bind_company_chat(ask, chosen, resume_company)
+    def auto_find(owner, codes):
+        if not codes or len(codes) != 1:
+            return gr.update(choices=[], value=None), {}, "请先选择一家公司，再刷新报告列表。"
+        return find_reports(owner, codes)
+
+    def original(key, snap):
+        row = snap.get("rows", {}).get(key)
+        return f"[查看巨潮资讯原文 ↗]({row['source_url']})" if row else ""
+
+    report_tab.select(auto_find, [user, chosen], [reports, state, status])
+    reports.change(original, [reports, state], link)
+    tab._app.chat_page.bind_company_chat(ask, chosen, resume_company, (reports, state))
 
 
 def panel(tab, cn):
@@ -282,6 +326,7 @@ def panel(tab, cn):
                 visible=cn,
                 container=False,
                 elem_classes=["ko-entry"],
+                elem_id="cn-peer-search" if cn else None,
                 placeholder="例如 600519 或 比亚迪" if cn else "",
             )
             search = gr.Button(
@@ -319,6 +364,15 @@ def panel(tab, cn):
                         container=False,
                         scale=2,
                     )
+                if cn:
+                    with gr.Group(visible=False, elem_classes=["ko-peers"]) as peer_group:
+                        gr.HTML('<div class="ko-side-heading">一起看哪些公司？<span>按首家匹配 · 最多再选 3 家</span></div>')
+                        peer_choices = gr.CheckboxGroup(choices=[],label="同行与相关公司",interactive=True)
+                        with gr.Row():
+                            add_peers = gr.Button("加入业绩对比", variant="primary")
+                            reset_peers = gr.Button("只看首家公司")
+                        peer_info = gr.HTML()
+                        peer_state = gr.State({})
                 body = gr.HTML(
                     '<div class="ko-empty">选一家公司读业绩，或添加同行查看同一期间的变化。</div>'
                 )
@@ -329,6 +383,21 @@ def panel(tab, cn):
                 )
             if cn:
                 original_reports(tab, chosen, user)
+                with gr.Tab("条件筛选"):
+                    gr.Markdown(
+                        "筛选左侧已选公司（最多 4 家）。按年初至报告期末累计值与上年同期比较，"
+                        "负债率取期末值。示例门槛可修改，全部满足才通过。"
+                    )
+                    ends = screen.periods(date.today())
+                    cutoff = gr.Dropdown(ends, value=ends[0], label="报告期末")
+                    with gr.Row():
+                        sales = gr.Number(value=10, label="营收同比下限 (%)")
+                        profit = gr.Number(value=0, label="归母净利润同比下限 (%)")
+                        debt = gr.Number(value=60, label="资产负债率上限 (%)")
+                    cash = gr.Checkbox(value=True, label="要求经营现金流为正")
+                    run_screen = gr.Button("检查已选公司", variant="primary")
+                    result = gr.HTML()
+                    gr.Markdown("按未舍入数值判断。数据可能包含后续修订，不用于历史回测。金融企业请单独核查负债率口径。")
             with gr.Tab("公告与重大事件"):
                 categories = (
                     ["财报", "业绩", "更正", "重大事项", "其他"]
@@ -375,6 +444,12 @@ def panel(tab, cn):
             for x, (n, p) in stocks.items()
             if not cn or not q or q in f"{x} {n} {p}".casefold()
         ]
+        if cn and q and len(hits)>1:
+            from .brief import resolve
+
+            best=resolve(q,stocks)
+            if len(best)==1 and best[0] in hits and q==stocks[best[0]][0].casefold():
+                hits=best
         choices = [
             (f"{stocks[x][0]} · {x}", x) for x in dict.fromkeys(kept + hits[:80])
         ]
@@ -409,6 +484,8 @@ def panel(tab, cn):
         return f"已保存 {len(codes or [])} 家公司。下次点「载入我的跟踪列表」即可恢复。"
 
     def show(owner, codes, p, m, force=False):
+        from .financial_review import banners
+        from .desk import Desk
         if not codes:
             return ""
         feed = Feeds(root)
@@ -428,6 +505,7 @@ def panel(tab, cn):
             "<p>"
             + escape(" · ".join(feed.notes))
             + "</p>"
+            + (banners(Desk(root),labels) if cn else "")
             + dashboard(rows, labels, annual, names.index(m), cn)
         )
 
@@ -489,10 +567,57 @@ def panel(tab, cn):
         return "已标记本次成功加载的公告，下次检查时将突出显示未读项目。"
 
     inputs = [user, chosen, period, metric]
+    if cn:
+        from .desk import CACHE_ERRORS, Desk
+        from .peers import discover
+
+        def suggest(owner, codes):
+            if not codes:
+                return gr.update(visible=False), gr.update(choices=[],value=[]), "", {}
+            stocks = directory(owner, Feeds(root))
+            anchor = codes[0]
+            if anchor not in stocks:
+                raise gr.Error("请重新选择公司")
+            try:
+                options, info = discover(Desk(root), anchor, stocks)
+            except CACHE_ERRORS:
+                options, info = [], "同行数据暂不可用，可手动添加公司。"
+            options = [(label,c) for label,c in options if c not in codes]
+            ids = [c for _,c in options]
+            picks = [c for label,c in options if " · 同" in label][:2] if len(codes)==1 else []
+            return gr.update(visible=True), gr.update(choices=options,value=picks,visible=True), info if len(codes)==1 else "<details><summary>查看主营业务与入选依据</summary>"+info+"</details>", dict(anchor=anchor,ids=ids)
+
+        def include(owner,codes,extra,state):
+            if not codes or codes[0]!=state.get("anchor") or not extra or not set(extra)<=set(state["ids"]):
+                raise gr.Error("请勾选当前公司的候选同行。")
+            codes = list(dict.fromkeys([*codes,*extra]))
+            if len(codes)>4:
+                raise gr.Error("最多对比 4 家，请减少勾选数量。")
+            labels = valid(owner,codes,Feeds(root))
+            return gr.update(choices=[(f"{n} · {c}",c) for c,n in labels.items()],value=codes)
+
+        chosen.change(suggest,[user,chosen],[peer_group,peer_choices,peer_info,peer_state],trigger_mode="always_last")
+        add_peers.click(include,[user,chosen,peer_choices,peer_state],chosen)
+        reset_peers.click(lambda codes: gr.update(value=(codes or [])[:1]),chosen,chosen)
+
+        def apply_screen(owner, codes, end, r, p, d, positive):
+            if end not in ends or any(
+                x is None or not Decimal(str(x)).is_finite() for x in (r, p, d)
+            ) or d < 0:
+                raise gr.Error("请选择报告期并填写有效门槛，资产负债率上限不能为负。")
+            feed = Feeds(root)
+            labels = valid(owner, codes, feed)
+            return screen.render(feed, labels, end, r, p, d, positive)
+
+        filters = [chosen, cutoff, sales, profit, debt, cash]
+        run_screen.click(apply_screen, [user, *filters], result)
+        gr.on([field.change for field in filters], lambda: "", outputs=result)
     gr.on([search.click, query.submit], lookup, [user, query, chosen], [chosen, status])
     load.click(lambda u: lookup(u, "", [], True), user, [chosen, status])
     track.click(remember, [user, chosen], status)
-    chosen.change(lambda: ("", "", {}), outputs=[body, events, snapshot])
+    chosen.change(lambda: ("", "", {}), outputs=[body, events, snapshot]).success(
+        show, inputs, body, trigger_mode="always_last"
+    )
     gr.on(
         [go.click, period.change, metric.change],
         show,

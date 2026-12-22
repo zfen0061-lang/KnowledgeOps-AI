@@ -31,15 +31,15 @@ class ResearchTab(BasePage):
                     '<div class="ko-heading"><strong>公司研究</strong><span>财务表现与披露原文</span></div>'
                 )
             market = gr.Radio(
-                choices=["美股", "A 股"],
-                value="美股",
+                choices=["A 股", "美股"],
+                value="A 股",
                 container=False,
                 label="研究市场",
                 elem_classes=["ko-markets"],
                 scale=0,
                 min_width=162,
             )
-        with gr.Row(elem_classes=["ko-space"]) as us_panel:
+        with gr.Row(visible=False, elem_classes=["ko-space"]) as us_panel:
             with gr.Column(scale=1, min_width=245, elem_classes=["ko-side"]):
                 query = gr.Textbox(label="公司名称或股票代码", placeholder="NVDA")
                 search = gr.Button("搜索 SEC")
@@ -149,17 +149,19 @@ class ResearchTab(BasePage):
         saved.change(self.saved_report, [app.user_id, saved], [report])
         app.chat_page.bind_company_controls()
         app.chat_page.bind_company_chat(ask_company, watchlist, self.open_chat)
-        with gr.Column(visible=False, elem_classes=["ko-space"]) as cn_panel:
+        with gr.Column(visible=True, elem_classes=["ko-space"]) as cn_panel:
             panel(self, True)
             with gr.Accordion(
-                "原文问答 · 本地试点", open=False, visible=bool(self.pilot)
+                "本地示例 · 两份年报摘要", open=False, visible=bool(self.pilot)
             ):
                 gr.Markdown(
-                    "### A 股财报问答\n试点仅覆盖两份年报摘要。每家公司保留独立对话。"
+                    "### A 股财报问答\n以下仅为本地示例。其他公司请用上方「财报原文与问答」。"
                 )
                 cn_company = gr.Dropdown(label="公司与知识库", choices=[])
                 cn_status = gr.Markdown()
                 cn_ask = gr.Button("问这家公司 · 继续财报对话", variant="primary")
+        if self.pilot:
+            app.app.load(self.switch_market, [app.user_id, market], [us_panel, cn_panel, cn_company, cn_status, cn_ask])
         market.change(
             self.switch_market,
             inputs=[app.user_id, market],
