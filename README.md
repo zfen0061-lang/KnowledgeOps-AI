@@ -1,22 +1,66 @@
 # KnowledgeOps AI
 
-**A Chinese-language research workspace for cited filing Q&A, financial checks and historical strategy testing.**
+**AI 投研与策略回测平台 · Equity research and strategy backtesting**
 
-Investigate an A-share or US company, check a financial figure against its filing, and test a trading rule against historical prices. The market desk runs without a chat API key. Chinese document Q&A uses an optional model and the underlying [Kotaemon](https://github.com/Cinnamon/kotaemon) retrieval stack.
+[中文图解与演示](docs/PORTFOLIO.zh-CN.md) · [Windows setup](#quick-start-on-windows) · [Architecture](docs/ARCHITECTURE.md) · [Retrieval evaluation](docs/EVALUATION.md) · [Data validation](docs/V5.zh-CN.md)
 
-[中文项目介绍与演示](docs/PORTFOLIO.zh-CN.md) · [Windows setup](#quick-start-on-windows) · [Architecture](docs/ARCHITECTURE.md) · [Retrieval evaluation](docs/EVALUATION.md) · [Validation notes](docs/V5.zh-CN.md)
+**利润增长，现金流跟上了吗？** 搜索一家上市公司，选择同行，对齐报告期，再带着数据向 AI 追问财报原文。切换到资金观察和策略实验室，还能追踪 ETF 份额变化，检验交易规则在不同标的上的历史表现。
 
-![Company research with historical revenue and financial ratios](docs/images/company-dashboard.png)
+**Did cash flow keep up with earnings?** Start with a ticker, compare peers over the same reporting period, then check the explanation against the filing. KnowledgeOps AI brings Chinese-language research on **A-shares and US companies** together with **A-share market analysis, ETF flows and historical simulations**.
 
-### Three ways to explore the project
+![中际旭创、新易盛与天孚通信同季度业绩对比 / Three peers compared over a common quarter](docs/images/showcase/peer-financials.png)
 
-| Start with a question | Try it in the workspace | What to verify |
-| --- | --- | --- |
-| Is earnings growth backed by cash? | **公司研究** → open the financial review on an A-share issuer | Compare seven headline checks, unavailable inputs and source reports. Special industries are excluded from generic rules. |
-| Why did an ETF chart change? | **资金与机构** → switch between broad-market and ChiNext funds | Daily share levels and estimated net creations have separate coverage counts. A dated institutional holding does not identify who traded today. |
-| What happened after an entry? | **策略实验室** → MACD or moving averages → historical checks | Inspect signal dates, next-open fills, holding intervals, drawdown and 5/10/20-bar outcomes versus other entry dates. No brokerage connection. |
+*同一季度，三家公司的利润和现金流可以有不同走势。标记为「差额推算」的数字可回查两份报告。*<br>
+*The comparison shows revenue, profit attributable to shareholders and operating cash flow. Derived quarters link back to the cumulative reports used in the calculation.*
 
-[Company comparison](docs/images/company-comparison.png) · [Mobile view](docs/images/company-mobile.png) · [Cited chat](docs/images/knowledgeops-chat.png) · [SEC discovery](docs/images/knowledgeops-research.png)
+## 从一个问题开始 · Explore the workspace
+
+### 01　找同行，查原文 · Compare peers and check the filing
+
+输入 `300308`，查看哪些公司属于同一细分行业，哪些只是主题相关。最多选 4 家，对照单季或年度数据。进入「财报原文与问答」，可以追问 **“本季经营现金流为什么和净利润走势不同？请列出原文依据。”**
+
+The peer picker explains each match. Compare up to four companies within one market, inspect year-over-year and quarter-over-quarter changes, and review financial warning signs. For a filing question, select the relevant report and check the cited passage, period and units. [See a cited answer](docs/images/knowledgeops-chat.png) · [US filing discovery](docs/images/knowledgeops-research.png)
+
+<details>
+<summary>查看同行推荐与业务说明 · Peer discovery and compact view</summary>
+
+![同细分行业与相关主题的匹配依据 / Industry peers and thematic matches](docs/images/showcase/peer-discovery.png)
+
+A shared theme does not establish a supplier relationship. 同一主题不足以证明企业间存在供应关系。
+
+<p align="center"><img src="docs/images/showcase/peer-picker-compact.png" width="460" alt="窄屏选择同行 / Compact peer selection"></p>
+
+</details>
+
+### 02　看懂 ETF 资金变化 · Separate flows from holdings
+
+基金规模上升，可能来自净值上涨，也可能来自份额增加。工作台分别展示总份额、每日估算净申赎和样本覆盖情况。**净申赎涵盖全体持有人，无法据此确认某家机构当天买卖。**
+
+Explore a fixed basket over time. The line tracks ETF units outstanding and the bars estimate net creations or redemptions. The institutional valuation assumes previously disclosed ownership weights remain unchanged. Missing inputs are flagged so readers can distinguish gaps from zero flows.
+
+![宽基 ETF 总份额与每日估算净申赎 / ETF units outstanding and estimated daily net creations](docs/images/showcase/etf-flows.png)
+
+### 03　回看交易规则 · Test a rule against a benchmark
+
+同一段行情里，MACD 交叉、买入持有、沪深 300 的表现有什么差异？拖动区间查看累计收益和回撤，回到成交记录核对信号日、模拟成交日、持仓区间和成本。
+
+Compare a strategy with buy-and-hold and an index over the same window. The example below spans **962 trading days**. The drawdown panel shows the losses along the way, even when the ending return is positive.
+
+![MACD、买入持有和沪深 300 的累计收益及策略回撤 / Cumulative returns and strategy drawdown](docs/images/showcase/strategy-drawdown.png)
+
+<details>
+<summary>同一规则换两只 ETF，结果如何？ · Compare two independent MACD runs</summary>
+
+这组独立实验覆盖 2023–2025 年。截图中，MACD 在创业板 ETF 上落后买入持有 4.27 个百分点，在科创 50 ETF 上领先 11.36 个百分点。两只标的各自模拟，不共享资金。
+
+In this separate 2023–2025 example, the same rule trailed buy-and-hold on one ETF and beat it on the other. Compare the actual dates, completed trades and maximum drawdown before interpreting the difference.
+
+![创业板与科创 50 ETF 的独立批量回测 / Independent ETF backtests with identical rules](docs/images/showcase/batch-replay.png)
+
+</details>
+
+> 截图为历史操作示例。财务体检只提示需核查的线索，模拟结果不代表未来收益。<br>
+> Screenshots illustrate historical sessions. The market desk runs without a chat API key. Filing Q&A requires a configured model. There is no order execution.
 
 ### Engineering highlights
 
