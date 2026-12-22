@@ -24,14 +24,14 @@ class LLMManagement(BasePage):
     def __init__(self, app):
         self._app = app
         self.spec_desc_default = (
-            "# Spec description\n\nSelect an LLM to view the spec description."
+            "### 参数说明\n\n选择模型服务商后显示参数说明。"
         )
         self.on_building_ui()
 
     def on_building_ui(self):
-        with gr.Tab(label="View"):
+        with gr.Tab(label="已配置"):
             self.llm_list = gr.DataFrame(
-                headers=["name", "vendor", "default"],
+                headers=["名称", "服务商", "默认"],
                 interactive=False,
                 column_widths=[30, 40, 30],
             )
@@ -41,7 +41,7 @@ class LLMManagement(BasePage):
                 with gr.Row():
                     with gr.Column():
                         self.edit_default = gr.Checkbox(
-                            label="Set default",
+                            label="设为默认",
                             info=(
                                 "Set this LLM as default. If no default is set, "
                                 "a random LLM will be used. "
@@ -50,77 +50,77 @@ class LLMManagement(BasePage):
                             ),
                         )
                         self.edit_name = gr.Textbox(
-                            label="Name",
+                            label="名称",
                             info="Edit to rename this LLM.",
                         )
                         self.edit_spec = gr.Textbox(
-                            label="Specification",
+                            label="配置参数",
                             info="Specification of the LLM in YAML format",
                             lines=10,
                         )
 
                         with gr.Accordion(
-                            label="Test connection", visible=False, open=False
+                            label="连接测试", visible=False, open=False
                         ) as self._check_connection_panel:
                             with gr.Row():
                                 with gr.Column(scale=1):
-                                    self.btn_test_connection = gr.Button("Test")
+                                    self.btn_test_connection = gr.Button("测试")
                                 with gr.Column(scale=4):
                                     self.connection_logs = gr.HTML("Logs")
 
                         with gr.Row(visible=False) as self._selected_panel_btn:
                             with gr.Column():
                                 self.btn_edit_save = gr.Button(
-                                    "Save", min_width=10, variant="primary"
+                                    "保存", min_width=10, variant="primary"
                                 )
                             with gr.Column():
                                 self.btn_delete = gr.Button(
-                                    "Delete", min_width=10, variant="stop"
+                                    "删除", min_width=10, variant="stop"
                                 )
                                 with gr.Row():
                                     self.btn_delete_yes = gr.Button(
-                                        "Confirm Delete",
+                                        "确认删除",
                                         variant="stop",
                                         visible=False,
                                         min_width=10,
                                     )
                                     self.btn_delete_no = gr.Button(
-                                        "Cancel", visible=False, min_width=10
+                                        "取消", visible=False, min_width=10
                                     )
                             with gr.Column():
-                                self.btn_close = gr.Button("Close", min_width=10)
+                                self.btn_close = gr.Button("关闭", min_width=10)
 
                     with gr.Column():
-                        self.edit_spec_desc = gr.Markdown("# Spec description")
+                        self.edit_spec_desc = gr.Markdown("### 参数说明")
 
-        with gr.Tab(label="Add"):
+        with gr.Tab(label="添加"):
             with gr.Row():
                 with gr.Column(scale=2):
                     self.name = gr.Textbox(
-                        label="LLM name",
+                        label="模型名称",
                         info=(
                             "Must be unique. The name will be used to identify the LLM."
                         ),
                     )
                     self.llm_choices = gr.Dropdown(
-                        label="LLM vendors",
+                        label="模型服务商",
                         info=(
                             "Choose the vendor for the LLM. Each vendor has different "
                             "specification."
                         ),
                     )
                     self.spec = gr.Textbox(
-                        label="Specification",
+                        label="配置参数",
                         info="Specification of the LLM in YAML format",
                     )
                     self.default = gr.Checkbox(
-                        label="Set default",
+                        label="设为默认",
                         info=(
                             "Set this LLM as default. This default LLM will be used "
                             "by default across the application."
                         ),
                     )
-                    self.btn_new = gr.Button("Add LLM", variant="primary")
+                    self.btn_new = gr.Button("添加模型", variant="primary")
 
                 with gr.Column(scale=3):
                     self.spec_desc = gr.Markdown(self.spec_desc_default)
@@ -280,17 +280,17 @@ class LLMManagement(BasePage):
                 [{"name": "-", "vendor": "-", "default": "-"}]
             )
 
-        return llm_list
+        return llm_list.rename(columns={"name":"名称","vendor":"服务商","default":"默认"})
 
     def select_llm(self, llm_list, ev: gr.SelectData):
         if ev.value == "-" and ev.index[0] == 0:
-            gr.Info("No LLM is loaded. Please add LLM first")
+            gr.Info("还未添加模型，请先配置。")
             return ""
 
         if not ev.selected:
             return ""
 
-        return llm_list["name"][ev.index[0]]
+        return llm_list.iloc[ev.index[0], 0]
 
     def on_selected_llm_change(self, selected_llm_name):
         if selected_llm_name == "":

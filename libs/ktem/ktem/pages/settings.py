@@ -334,7 +334,7 @@ class SettingsPage(BasePage):
                     if si.special_type == "embedding":
                         self._embeddings.append(obj)
 
-            gr.Markdown("### 问答进阶设置")
+            gr.Markdown("### 问答进阶设置\n第一次使用保留默认值即可。语言模型负责写回答，向量模型负责找相似段落，重排模型把更相关的内容放前面。查不到资料时先核对文档范围，再逐步增加检索条数。更换向量模型可能需要重新建立索引。")
             mode = self._default_settings.reasoning.settings["use"]
             self._components["reasoning.use"] = gr.Radio(
                 label=mode.name,
