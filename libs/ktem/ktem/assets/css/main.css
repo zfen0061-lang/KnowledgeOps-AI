@@ -368,11 +368,11 @@ pdfjs-viewer-element {
   -webkit-transform: translate3d(100%, 0, 0);
   -moz-transform: translate3d(100%, 0, 0);
   transform: translate3d(100%, 0, 0);
-  background: #12df9a;
+  background: #ed4857;
 }
 
 .switch:has(> input:checked) {
-  background: #0c895f;
+  background: #bd2034;
 }
 
 /* Bot animation */
@@ -458,20 +458,52 @@ div.markmap {
 }
 
 /* Company research */
+#research-tab .ko-peers {padding:12px;border-radius:12px;border:1px solid var(--ko-stroke)}
+#research-tab .ko-peer {font-size:13px;line-height:1.65;padding:6px 0;border-bottom:1px solid var(--ko-stroke)}
+#research-tab .ko-peer :is(a,b) {color:var(--ko-accent)}
+#research-tab .ko-peers label:has(input:checked){background:var(--ko-tint);border-color:var(--ko-accent)}
+#research-tab .ko-peers input {accent-color:var(--ko-accent)}
+#research-tab .ko-peers {background:var(--ko-card)!important;gap:8px!important}
+#research-tab .ko-peers label:has(input[type=checkbox]) {background:var(--ko-card)!important;box-shadow:none!important;border:1px solid var(--ko-stroke)!important;border-radius:8px;padding:8px 10px!important}
+#research-tab .ko-peers label:has(input[type=checkbox]) span {color:var(--ko-ink)!important}
+#research-tab .ko-peers label:has(input[type=checkbox]:checked) {background:var(--ko-tint)!important;border-color:var(--ko-accent)!important}
+#research-tab .ko-peers label:has(input[type=checkbox]:checked) span {color:var(--ko-accent)!important;font-weight:600}
+#research-tab .ko-peers .ko-peer b {color:var(--ko-muted);font-weight:500}
+#research-tab .ko-peers button {border-radius:9px!important}
+#research-tab .ko-peers :is(.block,.wrap,.form,.prose,.html-container,.ko-peer,.gr-group,.row,.gap,.styler,details,summary) {background:var(--ko-card)!important}
+#research-tab .ko-peers :is(.block,.wrap,.form,.prose,.html-container,.gr-group,.styler,.row) {box-shadow:none!important}
+#research-tab .ko-peers .ko-peer b {color:var(--ko-muted)!important}
+#research-tab .ko-peers summary {cursor:pointer;color:var(--ko-accent);padding:7px 0}
+#research-tab .ko-peers :is(.ko-peer,small) {display:block;padding:7px 5px;background:var(--ko-card)}
+#research-tab .ko-peers button {box-shadow:none!important;font-size:14px}
+#research-tab .ko-peers label:has(input[type=checkbox]) {cursor:pointer}
+#research-tab .ko-matrix {border-radius:9px}
+#research-tab .ko-matrix table {border:0!important}
+#research-tab .ko-gain {color:#c72036!important;font-weight:600}
+#research-tab .ko-loss {color:#087555!important;font-weight:600}
+.dark #research-tab .ko-gain {color:#ff919a!important}
+.dark #research-tab .ko-loss {color:#71dbb4!important}
+#research-tab .ko-matrix {overflow:auto;margin:10px 0 16px}
+#research-tab .ko-matrix table {border:0;width:100%;font-size:14px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+#research-tab .ko-matrix :is(td,th) {padding:9px;border:0;border-bottom:1px solid var(--ko-stroke);background:var(--ko-card);text-align:right}
+#research-tab .ko-matrix th {background:var(--ko-tint)}
+#research-tab .ko-matrix :is(td,th):first-child {text-align:left}
+
+
 #research-tab {
-  --ko-accent: #116e64;
+  --ko-accent: #c12135;
   --ko-muted: #536978;
-  --ko-tint: #f1f7f6;
-  --ko-stroke: #dce8e6;
+  --ko-tint: #fff5f5;
+  --ko-stroke: #eadfe1;
   padding: clamp(10px, 2vw, 30px);
   max-width: 1480px;
   margin: auto;
 }
 .dark #research-tab {
-  --ko-accent: #74daca;
+  --ko-accent: #ff9aa5;
   --ko-muted: #afc5c7;
-  --ko-tint: #193333;
-  --ko-stroke: #365355;
+  --ko-tint: #38242c;
+  --ko-stroke: #553940;
 }
 #research-tab .ko-heading {
   display:flex; align-items:baseline; gap:16px; flex-wrap:wrap;
@@ -480,7 +512,7 @@ div.markmap {
 #research-tab .ko-heading strong {font-size:25px;letter-spacing:.04em}
 #research-tab .ko-heading span, #research-tab small {color:var(--ko-muted)}
 #research-tab .ko-markets label {border-radius:20px; padding:8px 26px}
-#research-tab label:has(input[type=radio]:checked) {background:#116e64!important;color:white!important;border-color:#116e64!important}
+#research-tab label:has(input[type=radio]:checked) {background:#c12135!important;color:white!important;border-color:#c12135!important}
 #research-tab label:has(input[type=radio]:checked) span {color:white!important}
 #research-tab label:has(input[type=radio]) {box-shadow:none!important}
 #research-tab .ko-search,#research-tab .ko-actions {gap:8px;align-items:center}
@@ -492,8 +524,8 @@ div.markmap {
 #research-tab .ko-company:only-child .ko-kpi {display:flex;flex-direction:column;align-items:start}
 #research-tab .ko-company:only-child .ko-kpi b {font-size:24px}
 #research-tab .ko-space {gap:16px; margin-top:8px}
-#research-tab button.primary {background:#116e64;color:white;border:1px solid #116e64;border-radius:10px}
-#research-tab button.primary:hover {background:#09574f}
+#research-tab button.primary {background:#c12135;color:white;border:1px solid #c12135;border-radius:10px}
+#research-tab button.primary:hover {background:#981d31}
 #research-tab button.selected {color:var(--ko-accent);border-bottom:2px solid var(--ko-accent)}
 #research-tab .ko-company {
   background:var(--background-fill-primary); padding:18px;
@@ -524,7 +556,7 @@ div.markmap {
 }
 
 .ko-brand {display:flex;align-items:center;gap:10px;font:700 21px/1.4 system-ui;letter-spacing:-.7px;margin:6px 0 12px}
-.ko-brand span {background:#106b61;color:white;border-radius:10px;width:34px;height:34px;text-align:center;line-height:34px;box-shadow:inset -7px -5px #084f492b}
+.ko-brand span {background:#be2033;color:white;border-radius:10px;width:34px;height:34px;text-align:center;line-height:34px;box-shadow:inset -7px -5px #82102b2b}
 #research-tab {border:none;padding:18px 10px 36px;--ko-card:white;--ko-ink:#172d3c}
 .dark #research-tab {--ko-card:#15242f;--ko-ink:#f3f9fb}
 #research-tab .ko-titlebar {align-items:center;justify-content:space-between;gap:6px}
@@ -556,8 +588,8 @@ div.markmap {
 #research-tab .ko-history small {font-size:12px}
 #research-tab .ko-history div:last-child b {color:var(--ko-accent)}
 #research-tab .ko-side .form {border:none;box-shadow:none}
-.gradio-container .header-bar button.selected {color:#116e64;border-bottom:2px solid currentColor}
-.dark .gradio-container .header-bar button.selected {color:#74daca}
+.gradio-container .header-bar button.selected {color:#c12135;border-bottom:2px solid currentColor}
+.dark .gradio-container .header-bar button.selected {color:#ff9aa5}
 #research-tab .ko-company:only-child > section:not(.ko-kpi) {grid-column:span 3;padding:12px;border:1px solid var(--ko-stroke);border-radius:12px}
 #research-tab .ko-company:only-child > section:last-child:first-of-type {grid-column:1/-1}
 #research-tab .ko-history > div {padding:3px 0;font-size:13px}

@@ -8,7 +8,7 @@ function run() {
 
   const version_node = document.createElement("p");
   version_node.innerHTML = "version: KH_APP_VERSION";
-  version_node.style = "position: fixed; top: 10px; right: 10px;";
+  version_node.style = "align-self: flex-end; font-size: 12px; opacity: .7;";
   main_parent.appendChild(version_node);
 
   // add favicon
@@ -191,23 +191,24 @@ function run() {
       }
     }
 
-    let miniSearch = new MiniSearch({
+    const miniSearch = typeof MiniSearch === "function" ? new MiniSearch({
       fields: ["text"], // fields to index for full-text search
       storeFields: ["text"],
-    });
+    }) : null;
 
-    // Index all documents
-    miniSearch.addAll(all_segments);
+    // Offline previews can still match a selected excerpt without the CDN.
+    miniSearch?.addAll(all_segments);
 
     last_bot_message.addEventListener("mouseup", () => {
       let selection = window.getSelection().toString();
-      let results = miniSearch.search(selection);
+      if (!selection.trim()) return;
+      let results = miniSearch ? miniSearch.search(selection) : all_segments.filter(item=>item.text.includes(selection.trim()));
 
       if (results.length == 0) {
         return;
       }
       let matched_text = results[0].text;
-      console.log("query\n", selection, "\nmatched text\n", matched_text);
+
 
       var evidences = document.querySelectorAll(
         "#html-info-panel > div:last-child > div > details.evidence div.evidence-content"

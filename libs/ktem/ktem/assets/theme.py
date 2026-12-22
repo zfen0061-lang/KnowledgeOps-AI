@@ -19,8 +19,8 @@ gray = colors.Color(
 )
 
 err_txt = "#f05656"
-gradient = "linear-gradient(90deg, *primary_400 20%, *secondary_500 80%)"
-gradient_muted = "linear-gradient(90deg, *primary_500 20%, *secondary_600 80%)"
+gradient = "#c12135"
+gradient_muted = "#981d31"
 
 err_dark = "rgba(228, 98, 98, 1)"
 err_dark_muted = "rgba(228, 98, 98, 0.75)"
@@ -152,7 +152,7 @@ class Kotaemon(Soft):
     def __init__(
         self,
         *,
-        primary_hue: colors.Color | str = colors.emerald,
+        primary_hue: colors.Color | str = colors.red,
         secondary_hue: colors.Color | str = colors.blue,
         neutral_hue: colors.Color | str = gray,
         spacing_size: sizes.Size | str = sizes.spacing_md,
