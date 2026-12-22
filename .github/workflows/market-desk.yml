@@ -1,0 +1,57 @@
+name: Market desk checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  market:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install httpx==0.28.1 pandas==2.2.3
+      - run: python -m unittest discover -s tests -p test_desk.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p test_v5.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p test_research_checks.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p 'test_pulse*.py'
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p test_lab.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p test_experiments.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p test_risk.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p test_history.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p test_ths_research.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p test_hithink.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: python -m unittest discover -s tests -p test_radar.py
+        env:
+          PYTHONPATH: libs/ktem
+      - run: |
+          node --check libs/ktem/ktem/assets/js/desk.js
+          node --check libs/ktem/ktem/assets/js/assistant.js
+          node --check libs/ktem/ktem/assets/js/klinecharts.min.js
