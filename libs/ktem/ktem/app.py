@@ -47,6 +47,11 @@ class BaseApp:
         dir_assets = Path(__file__).parent / "assets"
         with (dir_assets / "css" / "main.css").open() as fi:
             self._css = fi.read()
+        self._css += (dir_assets / "css" / "assistant.css").read_text(encoding="utf8")
+        self._assistant_js = (dir_assets / "js" / "assistant.js").read_text(encoding="utf8")
+        self._css += (dir_assets / "css" / "desk.css").read_text(encoding="utf8")
+        self._desk_js = (dir_assets / "js" / "desk.js").read_text(encoding="utf8")
+        self._chart_js = (dir_assets / "js" / "klinecharts.min.js").read_text(encoding="utf8")
         with (dir_assets / "js" / "main.js").open() as fi:
             self._js = fi.read()
             self._js = self._js.replace("KH_APP_VERSION", self.app_version)
@@ -202,7 +207,7 @@ class BaseApp:
             title=self.app_name,
             analytics_enabled=False,
             js=self._js,
-            head=external_js,
+            head=external_js + "<script>" + self._chart_js + "</script>",
         ) as demo:
             self.app = demo
             self.settings_state.render()
@@ -214,6 +219,8 @@ class BaseApp:
             self.subscribe_public_events()
             self.register_events()
             self.on_app_created()
+            demo.load(None, None, None, js=self._assistant_js)
+            demo.load(None, None, None, js=self._desk_js)
 
             demo.load(None, None, None, js=self._pdf_view_js)
 

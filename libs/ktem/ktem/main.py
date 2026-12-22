@@ -47,7 +47,7 @@ class App(BaseApp):
         self._tabs = {}
         gr.HTML(f'<div class="ko-brand"><span aria-hidden="true">K</span>{escape(self.app_name)}</div>')
 
-        with gr.Tabs(elem_id="ko-navigation") as self.tabs:
+        with gr.Tabs(elem_id="ko-navigation", selected="desk-tab" if not KH_DEMO_MODE and not self.f_user_management else None) as self.tabs:
             if self.f_user_management:
                 from ktem.pages.login import LoginPage
 
@@ -56,6 +56,11 @@ class App(BaseApp):
                 ) as self._tabs["login-tab"]:
                     self.login_page = LoginPage(self)
 
+            if not KH_DEMO_MODE:
+                from ktem.research.desk_ui import build
+                with gr.Tab("A 股首页", elem_id="desk-tab", id="desk-tab",
+                            visible=not self.f_user_management) as self._tabs["desk-tab"]:
+                    build(self)
             with gr.Tab(
                 "AI 问答",
                 elem_id="chat-tab",
@@ -89,7 +94,7 @@ class App(BaseApp):
                 ) as self._tabs["indices-tab"]:
                     for index in self.index_manager.indices:
                         with gr.Tab(
-                            index.name,
+                            "个人文档与财报" if index.name == "Financial Research Demo" else index.name,
                             elem_id=f"{index.id}-tab",
                         ) as self._tabs[f"{index.id}-tab"]:
                             page = index.get_index_page_ui()
@@ -172,7 +177,7 @@ class App(BaseApp):
                     else:
                         tabs_update.append(gr.update(visible=True))
 
-                tabs_update.append(gr.update(selected="chat-tab"))
+                tabs_update.append(gr.update(selected="desk-tab" if "desk-tab" in self._tabs else "chat-tab"))
 
                 return tabs_update
 

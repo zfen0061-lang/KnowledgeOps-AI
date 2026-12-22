@@ -63,6 +63,10 @@ def main():
         auth = authenticate
         bind_authenticated_events(demo, app.user_id, app.admin_event_ids)
 
+    if config("KO_MARKET_UPDATES", default=True, cast=bool):
+        from scripts.sync_market import start_market_updates
+
+        start_market_updates()
     demo.queue().launch(
         favicon_path=app._favicon,
         inbrowser=config("KH_OPEN_BROWSER", default=False, cast=bool),
