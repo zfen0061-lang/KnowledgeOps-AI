@@ -25,7 +25,7 @@ from .utils import download_arxiv_pdf, is_arxiv_url
 
 KH_DEMO_MODE = getattr(flowsettings, "KH_DEMO_MODE", False)
 KH_SSO_ENABLED = getattr(flowsettings, "KH_SSO_ENABLED", False)
-DOWNLOAD_MESSAGE = "Start download"
+DOWNLOAD_MESSAGE = "开始下载"
 MAX_FILENAME_LENGTH = 20
 MAX_FILE_COUNT = 200
 
@@ -60,7 +60,7 @@ function(file_list) {
     }
 
     var input_box = document.querySelector('#chat-input textarea');
-    if (!input_box) {
+    if (!input_box || typeof Tribute === "undefined") {
         return;
     }
 
@@ -169,15 +169,15 @@ class DirectoryUpload(BasePage):
         self.on_building_ui()
 
     def on_building_ui(self):
-        with gr.Accordion(label="Directory upload", open=False):
-            gr.Markdown(f"Supported file types: {self._supported_file_types_str}")
+        with gr.Accordion(label="导入本地文件夹", open=False):
+            gr.Markdown(f"支持的文件类型： {self._supported_file_types_str}")
             self.path = gr.Textbox(
-                placeholder="Directory path...", lines=1, max_lines=1, container=False
+                placeholder="输入文件夹路径", lines=1, max_lines=1, container=False
             )
             with gr.Accordion("高级索引选项", open=False):
                 with gr.Row():
                     self.reindex = gr.Checkbox(
-                        value=False, label="Force reindex file", container=False
+                        value=False, label="重新解析已有文件", container=False
                     )
 
             self.upload_button = gr.Button("上传并建立索引")
@@ -193,8 +193,8 @@ class FileIndexPage(BasePage):
         self._supported_file_types = [
             each.strip() for each in self._supported_file_types_str.split(",")
         ]
-        self.selected_panel_false = "Selected file: (please select above)"
-        self.selected_panel_true = "Selected file: {name}"
+        self.selected_panel_false = "点上方文档可查看内容或开始问答"
+        self.selected_panel_true = "已选文档：{name}"
         # TODO: on_building_ui is not correctly named if it's always called in
         # the constructor
         self.public_events = [f"onFileIndex{index.id}Changed"]
@@ -205,13 +205,13 @@ class FileIndexPage(BasePage):
     def upload_instruction(self) -> str:
         msgs = []
         if self._supported_file_types:
-            msgs.append(f"- Supported file types: {self._supported_file_types_str}")
+            msgs.append(f"- 支持的文件类型： {self._supported_file_types_str}")
 
         if max_file_size := self._index.config.get("max_file_size", 0):
-            msgs.append(f"- Maximum file size: {max_file_size} MB")
+            msgs.append(f"- 单个文件上限： {max_file_size} MB")
 
         if max_number_of_files := self._index.config.get("max_number_of_files", 0):
-            msgs.append(f"- The index can have maximum {max_number_of_files} files")
+            msgs.append(f"- 知识库最多容纳 {max_number_of_files} 份文档")
 
         if msgs:
             return "\n".join(msgs)
@@ -221,21 +221,20 @@ class FileIndexPage(BasePage):
     def render_file_list(self):
         self.filter = gr.Textbox(
             value="",
-            label="Filter by name:",
+            label="按文档名称查找",
             info=(
-                "(1) Case-insensitive. "
-                "(2) Search with empty string to show all files."
+                "不区分大小写，清空后显示所有文档。"
             ),
         )
         self.file_list_state = gr.State(value=None)
         self.file_list = gr.DataFrame(
             headers=[
                 "id",
-                "name",
-                "size",
-                "tokens",
-                "loader",
-                "date_created",
+                "名称",
+                "大小",
+                "词元数",
+                "解析器",
+                "导入时间",
             ],
             column_widths=[0, 50, 8, 7, 15, 20],
             interactive=False,
@@ -246,21 +245,21 @@ class FileIndexPage(BasePage):
         with gr.Row():
 
             self.chat_button = gr.Button(
-                "Go to Chat",
+                "就此提问",
                 visible=False,
             )
             self.is_zipped_state = gr.State(value=False)
             self.download_single_button = gr.DownloadButton(
-                "Download",
+                "下载",
                 visible=False,
             )
             self.delete_button = gr.Button(
-                "Delete",
+                "删除",
                 variant="stop",
                 visible=False,
             )
             self.deselect_button = gr.Button(
-                "Close",
+                "关闭",
                 visible=False,
             )
 
@@ -274,37 +273,37 @@ class FileIndexPage(BasePage):
             self.chunk_type_filter = gr.Dropdown(
                 choices=["all", "text", "table", "image", "thumbnail"],
                 value="all",
-                label="Chunk type",
+                label="片段类型",
                 show_label=False,
                 scale=1,
                 visible=False,
             )
         self.chunks = gr.HTML(visible=False)
 
-        with gr.Accordion("Advance options", open=False):
+        with gr.Accordion("更多操作", open=False):
             with gr.Row():
                 if not KH_SSO_ENABLED:
                     self.download_all_button = gr.DownloadButton(
-                        "Download all files",
+                        "下载全部文件",
                     )
                 self.delete_all_button = gr.Button(
-                    "Delete all files",
+                    "删除全部文件",
                     variant="stop",
                     visible=True,
                 )
                 self.delete_all_button_confirm = gr.Button(
-                    "Confirm delete", variant="stop", visible=False
+                    "确认删除", variant="stop", visible=False
                 )
-                self.delete_all_button_cancel = gr.Button("Cancel", visible=False)
+                self.delete_all_button_cancel = gr.Button("取消", visible=False)
 
     def render_group_list(self):
         self.group_list_state = gr.State(value=None)
         self.group_list = gr.DataFrame(
             headers=[
                 "id",
-                "name",
-                "files",
-                "date_created",
+                "名称",
+                "文档",
+                "创建时间",
             ],
             column_widths=[0, 25, 55, 20],
             interactive=False,
@@ -313,20 +312,20 @@ class FileIndexPage(BasePage):
 
         with gr.Row():
             self.group_add_button = gr.Button(
-                "Add",
+                "新建分组",
                 variant="primary",
             )
             self.group_chat_button = gr.Button(
-                "Go to Chat",
+                "就此提问",
                 visible=False,
             )
             self.group_delete_button = gr.Button(
-                "Delete",
+                "删除",
                 variant="stop",
                 visible=False,
             )
             self.group_close_button = gr.Button(
-                "Close",
+                "关闭",
                 visible=False,
             )
 
@@ -334,13 +333,13 @@ class FileIndexPage(BasePage):
             self.selected_group_id = gr.State(value=None)
             self.group_label = gr.Markdown()
             self.group_name = gr.Textbox(
-                label="Group name",
-                placeholder="Group name",
+                label="分组名称",
+                placeholder="分组名称",
                 lines=1,
                 max_lines=1,
             )
             self.group_files = gr.Dropdown(
-                label="Attached files",
+                label="组内文件",
                 multiselect=True,
             )
             self.group_save_button = gr.Button(
@@ -352,6 +351,7 @@ class FileIndexPage(BasePage):
         """Build the UI of the app"""
         with gr.Row():
             with gr.Column(scale=1):
+                gr.Markdown("**这里用于补充个人资料。** 查 A 股业绩可以直接在 AI 问答里说公司简称或代码；查报告原文请到「公司研究」。")
                 with gr.Column() as self.upload:
                     with gr.Tab("上传文件"):
                         self.files = File(
@@ -367,19 +367,19 @@ class FileIndexPage(BasePage):
 
                     with gr.Tab("导入网页链接"):
                         self.urls = gr.Textbox(
-                            label="Input web URLs",
+                            label="公开网页地址",
                             lines=8,
                         )
-                        gr.Markdown("(separated by new line)")
+                        gr.Markdown("每行一条完整链接。需要登录的网页可能无法读取。")
 
                     with gr.Accordion("高级索引选项", open=False):
                         with gr.Row():
                             self.reindex = gr.Checkbox(
-                                value=False, label="Force reindex file", container=False
+                                value=False, label="重新解析已有文件", container=False
                             )
 
                     self.upload_button = gr.Button(
-                        "上传并建立索引", variant="primary"
+                        "导入文件或网页", variant="primary"
                     )
 
             with gr.Column(scale=4):
@@ -387,21 +387,21 @@ class FileIndexPage(BasePage):
                     gr.Markdown("## 上传进度")
                     with gr.Row():
                         self.upload_result = gr.Textbox(
-                            lines=1, max_lines=20, label="Upload result"
+                            lines=1, max_lines=20, label="导入结果"
                         )
                         self.upload_info = gr.Textbox(
-                            lines=1, max_lines=20, label="Upload info"
+                            lines=1, max_lines=20, label="导入详情"
                         )
                     self.btn_close_upload_progress_panel = gr.Button(
-                        "Clear Upload Info and Close",
+                        "清空进度并关闭",
                         variant="secondary",
                         elem_classes=["right-button"],
                     )
 
-                with gr.Tab("Files"):
+                with gr.Tab("文档"):
                     self.render_file_list()
 
-                with gr.Tab("Groups"):
+                with gr.Tab("文档分组"):
                     self.render_group_list()
 
     def on_subscribe_public_events(self):
@@ -578,7 +578,7 @@ class FileIndexPage(BasePage):
             self._index._vs.delete(vs_ids)
         self._index._docstore.delete(ds_ids)
 
-        gr.Info(f"File {file_name} has been deleted")
+        gr.Info(f"已删除文件 {file_name}")
 
         return None, self.selected_panel_false
 
@@ -618,7 +618,7 @@ class FileIndexPage(BasePage):
                 zipMe.write(file, arcname=os.path.basename(file))
 
         if is_zipped_state:
-            new_button = gr.DownloadButton(label="Download", value=None)
+            new_button = gr.DownloadButton(label="下载", value=None)
         else:
             new_button = gr.DownloadButton(
                 label=DOWNLOAD_MESSAGE, value=f"{zip_file_path}.zip"
@@ -646,7 +646,7 @@ class FileIndexPage(BasePage):
             f.write(file_html)
 
         if is_zipped_state:
-            new_button = gr.DownloadButton(label="Download", value=None)
+            new_button = gr.DownloadButton(label="下载", value=None)
         else:
             # export the file path
             new_button = gr.DownloadButton(
@@ -1244,7 +1244,7 @@ class FileIndexPage(BasePage):
             yield "", ""
             return
 
-        gr.Info(f"Start indexing {len(files)} files...")
+        gr.Info(f"正在处理 {len(files)} 份资料…")
 
         # get the pipeline
         indexing_pipeline = self._index.get_indexing_pipeline(settings, user_id)
@@ -1536,7 +1536,7 @@ class FileIndexPage(BasePage):
                 ]
             )
 
-        return results, file_list
+        return results, file_list.rename(columns={"name":"名称","size":"大小","tokens":"词元数","loader":"解析器","date_created":"导入时间"})
 
     def list_file_names(self, file_list_state):
         if file_list_state:
@@ -1611,7 +1611,7 @@ class FileIndexPage(BasePage):
                 ]
             )
 
-        return results, group_list
+        return results, group_list.rename(columns={"name":"名称","files":"文档","date_created":"创建时间"})
 
     def set_group_id_selector(self, selected_group_id):
         FileGroup = self._index._resources["FileGroup"]
@@ -1664,7 +1664,7 @@ class FileIndexPage(BasePage):
 
     def delete_group(self, group_id):
         if not group_id:
-            raise gr.Error("No group is selected")
+            raise gr.Error("请先选择分组")
 
         FileGroup = self._index._resources["FileGroup"]
         with Session(engine) as session:
@@ -1684,25 +1684,25 @@ class FileIndexPage(BasePage):
 
     def interact_file_list(self, list_files, ev: gr.SelectData):
         if ev.value == "-" and ev.index[0] == 0:
-            gr.Info("No file is uploaded")
+            gr.Info("还没有导入文档")
             return None, self.selected_panel_false
 
         if not ev.selected:
             return None, self.selected_panel_false
 
         return list_files["id"][ev.index[0]], self.selected_panel_true.format(
-            name=list_files["name"][ev.index[0]]
+            name=list_files.iloc[ev.index[0], 1]
         )
 
     def interact_group_list(self, list_groups, ev: gr.SelectData):
         selected_id = ev.index[0]
         if (not ev.value or ev.value == "-") and selected_id == 0:
-            raise gr.Error("No group is selected")
+            raise gr.Error("请先选择分组")
 
         selected_item = list_groups[selected_id]
         selected_group_id = selected_item["id"]
         return (
-            "### Group Information",
+            "### 分组信息",
             selected_group_id,
             selected_item["name"],
             selected_item["files"],
@@ -1765,13 +1765,14 @@ class FileSelector(BasePage):
         self.mode = gr.Radio(
             value=default_mode,
             choices=[
+                ("直接问 / 查财报", "disabled"),
                 ("搜索全部文档", "all"),
                 ("搜索所选文档", "select"),
             ],
             container=False,
         )
         self.selector = gr.Dropdown(
-            label="Files",
+            label="文档",
             value=default_selector,
             choices=[],
             multiselect=True,

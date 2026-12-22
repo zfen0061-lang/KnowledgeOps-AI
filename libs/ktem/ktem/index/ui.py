@@ -37,14 +37,14 @@ class IndexManagement(BasePage):
         self._app = app
         self.manager: IndexManager = app.index_manager
         self.spec_desc_default = (
-            "# Spec description\n\nSelect an index to view the spec description."
+            "### 参数说明\n\n选择知识库类型后查看参数说明。"
         )
         self.on_building_ui()
 
     def on_building_ui(self):
-        with gr.Tab(label="View"):
+        with gr.Tab(label="已配置"):
             self.index_list = gr.DataFrame(
-                headers=["id", "name", "index type"],
+                headers=["id", "名称", "知识库类型"],
                 interactive=False,
                 column_widths=[10, 30, 60],
             )
@@ -54,10 +54,10 @@ class IndexManagement(BasePage):
                 with gr.Row():
                     with gr.Column():
                         self.edit_name = gr.Textbox(
-                            label="Index name",
+                            label="知识库名称",
                         )
                         self.edit_spec = gr.Textbox(
-                            label="Index config",
+                            label="知识库配置",
                             info="Admin configuration of the Index in YAML format",
                             lines=10,
                         )
@@ -69,40 +69,40 @@ class IndexManagement(BasePage):
                         )
                         with gr.Row():
                             self.btn_edit_save = gr.Button(
-                                "Save", min_width=10, variant="primary"
+                                "保存", min_width=10, variant="primary"
                             )
                             self.btn_delete = gr.Button(
-                                "Delete", min_width=10, variant="stop"
+                                "删除", min_width=10, variant="stop"
                             )
                             with gr.Row(visible=False) as self._delete_confirm:
                                 self.btn_delete_yes = gr.Button(
-                                    "Confirm Delete",
+                                    "确认删除",
                                     variant="stop",
                                     min_width=10,
                                 )
-                                self.btn_delete_no = gr.Button("Cancel", min_width=10)
-                            self.btn_close = gr.Button("Close", min_width=10)
+                                self.btn_delete_no = gr.Button("取消", min_width=10)
+                            self.btn_close = gr.Button("关闭", min_width=10)
 
                     with gr.Column():
-                        self.edit_spec_desc = gr.Markdown("# Spec description")
+                        self.edit_spec_desc = gr.Markdown("### 参数说明")
 
-        with gr.Tab(label="Add"):
+        with gr.Tab(label="添加"):
             with gr.Row():
                 with gr.Column(scale=2):
                     self.name = gr.Textbox(
-                        label="Index name",
+                        label="知识库名称",
                         info="Must be unique and non-empty.",
                     )
-                    self.index_type = gr.Dropdown(label="Index type")
+                    self.index_type = gr.Dropdown(label="知识库类型")
                     self.spec = gr.Textbox(
-                        label="Specification",
+                        label="配置参数",
                         info="Specification of the index in YAML format.",
                     )
                     gr.Markdown(
                         "<mark>Note</mark>: "
                         "After creating index, please restart the app"
                     )
-                    self.btn_new = gr.Button("Add", variant="primary")
+                    self.btn_new = gr.Button("添加", variant="primary")
 
                 with gr.Column(scale=3):
                     self.spec_desc = gr.Markdown(self.spec_desc_default)
@@ -275,7 +275,7 @@ class IndexManagement(BasePage):
                 [{"id": "-", "name": "-", "index type": "-"}]
             )
 
-        return indices_list
+        return indices_list.rename(columns={"name":"名称","index type":"知识库类型"})
 
     def select_index(self, index_list, ev: gr.SelectData) -> int:
         """Return the index id"""
