@@ -42,3 +42,26 @@ Parents use a separate relation in the existing file mapping. They are excluded 
 The local state directory defaults to `ktem_app_data/platform`. Original files and Chroma vectors stay there. The relational file mapping, document text, watchlists, filing import status, facts and saved reports reside in the configured MySQL schema. Public filing downloads and model weights are excluded from source control.
 
 The local demo disables sign-in only when explicitly selected and listens on loopback. An externally reachable multi-user deployment needs separately configured authentication and hosting. No hosted instance is created by the launcher.
+
+## V5 local research paths
+
+```mermaid
+flowchart LR
+  UI[Gradio desk and company views] --> D[Authenticated desk dispatch]
+  D --> E[ETF samples and quality gates]
+  D --> R[Financial review]
+  D --> B[Replay and portfolio engines]
+  DIR[Public ETF directory and holder snapshots] --> E
+  DAILY[Exchange units and public NAV] --> E
+  EM[Structured statements and notices] --> R
+  PDF[CNInfo dated PDF] --> R
+  K[Timestamped OHLCV] --> B
+  E --> H[Separate holdings and flow charts]
+  R --> A[Evidence and printable report]
+  B --> L[Fill ledger, allocations and NAV]
+  L --> V[Synchronized replay charts]
+  A -. user requests explanation .-> CHAT[Existing model settings and chat]
+  V -. user requests explanation .-> CHAT
+```
+
+Market snapshots live under the configured market cache. The application database and vector indexes are unchanged. Current revisions, document cross-checks and inferred ownership never enter the trading signal history. The user selects whether to send a draft to the existing assistant.
