@@ -36,6 +36,10 @@ class LLMManager:
         self.load()
         self.load_vendors()
 
+    def use_local(self, alias, model):
+        self._models[alias] = model
+        self._default = alias
+
     def load(self):
         """Load the model pool from database"""
         self._models, self._info, self._default = {}, {}, ""
