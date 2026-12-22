@@ -1,18 +1,36 @@
 # KnowledgeOps AI
 
-**面向 A 股与美股的中文财报研究工作台。** 可查询公司业绩、对比同一报告期的财务数据、跟踪公告，并在公司对话中核对财报原文。 [中文使用指南](docs/COMPANY-RESEARCH.zh-CN.md)
+**A Chinese-language research workspace for cited filing Q&A, financial checks and historical strategy testing.**
 
-KnowledgeOps AI is a Chinese-first financial research and document Q&A workspace built on [Kotaemon](https://github.com/Cinnamon/kotaemon). It combines SEC EDGAR search, filing ingestion, Company Facts, cited chat and saved research reports. MySQL stores application records and provides FULLTEXT retrieval. Chroma stores the document vectors.
+Investigate an A-share or US company, check a financial figure against its filing, and test a trading rule against historical prices. The market desk runs without a chat API key. Chinese document Q&A uses an optional model and the underlying [Kotaemon](https://github.com/Cinnamon/kotaemon) retrieval stack.
 
-V3 introduces opt-in table-aware indexing, parent context and structured financial answers. In historical replay, top-five evidence hits increased from 32/36 to 34/36. Both variants hit 11/24 on a five-issuer FinanceBench pilot. [V3 evaluation](docs/EVALUATION.md#v3-experimental-retrieval) · [Architecture](docs/ARCHITECTURE.md#v3-experimental-path) · [中文简历项目介绍](docs/V3-RESUME.zh-CN.md)
+[中文项目介绍与演示](docs/PORTFOLIO.zh-CN.md) · [Windows setup](#quick-start-on-windows) · [Architecture](docs/ARCHITECTURE.md) · [Retrieval evaluation](docs/EVALUATION.md) · [Validation notes](docs/V5.zh-CN.md)
 
-![A-share company research, historical revenue and financial ratios](docs/images/company-dashboard.png)
+![Company research with historical revenue and financial ratios](docs/images/company-dashboard.png)
 
-[Compare two companies](docs/images/company-comparison.png) · [Mobile layout](docs/images/company-mobile.png)
+### Three ways to explore the project
 
-![KnowledgeOps AI document chat](docs/images/knowledgeops-chat.png)
+| Start with a question | Try it in the workspace | What to verify |
+| --- | --- | --- |
+| Is earnings growth backed by cash? | **公司研究** → open the financial review on an A-share issuer | Compare seven headline checks, unavailable inputs and source reports. Special industries are excluded from generic rules. |
+| Why did an ETF chart change? | **资金与机构** → switch between broad-market and ChiNext funds | Daily share levels and estimated net creations have separate coverage counts. A dated institutional holding does not identify who traded today. |
+| What happened after an entry? | **策略实验室** → MACD or moving averages → historical checks | Inspect signal dates, next-open fills, holding intervals, drawdown and 5/10/20-bar outcomes versus other entry dates. No brokerage connection. |
 
-![SEC filing discovery in Company Research](docs/images/knowledgeops-research.png)
+[Company comparison](docs/images/company-comparison.png) · [Mobile view](docs/images/company-mobile.png) · [Cited chat](docs/images/knowledgeops-chat.png) · [SEC discovery](docs/images/knowledgeops-research.png)
+
+### Engineering highlights
+
+- **Evidence retrieval.** Chroma dense retrieval and MySQL FULLTEXT feed reciprocal rank fusion and optional reranking. Experimental table-aware indexing and structured financial answers improved top-five evidence hits from 32/36 to 34/36 in historical replay. Both variants hit 11/24 on the separate five-issuer FinanceBench pilot. [Evaluation scope](docs/EVALUATION.md#v3-experimental-retrieval)
+- **Data quality.** Dated exchange files take precedence over [ETF Radar](https://github.com/H-Jett/etf-radar) history. Changes in constituents, missing observations and questionable flow estimates are surfaced separately. Filing cross-checks cover selected quarterly revenue fields. [Data sources and limitations](docs/V5.zh-CN.md)
+- **Reproducible research.** Python computes financial rules and simulations. The model may explain results. It cannot place orders. These checks do not establish fraud or predict returns.
+
+### Run an existing Windows installation
+
+```powershell
+.\Start-KnowledgeOps.cmd
+```
+
+This opens a loopback-only preview using a separate SQLite profile. Follow the [MySQL guide](docs/MYSQL.zh-CN.md) for a production database. No credentials or historical data archives are included. See the [market desk guide](docs/MARKET.zh-CN.md) for public feeds, the optional HiThink adapter, on-demand archives and background updates. See the [company guide](docs/COMPANY-RESEARCH.zh-CN.md) for cited filing Q&A.
 
 ## What We Built
 
