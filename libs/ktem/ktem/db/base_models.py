@@ -27,7 +27,7 @@ class BaseConversation(SQLModel):
     )
     name: str = Field(
         max_length=255,
-        default_factory=lambda: "Untitled - {}".format(
+        default_factory=lambda: "新对话 - {}".format(
             datetime.datetime.now(get_localzone()).strftime("%Y-%m-%d %H:%M:%S")
         )
     )

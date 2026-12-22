@@ -91,7 +91,7 @@ class ConversationControl(BasePage):
 
         self.conversation_id = gr.State(value="")
         self.conversation = gr.Dropdown(
-            label="Chat sessions",
+            label="历史对话",
             choices=[],
             container=False,
             filterable=True,
@@ -103,7 +103,7 @@ class ConversationControl(BasePage):
         with gr.Row() as self._new_delete:
             self.cb_suggest_chat = gr.Checkbox(
                 value=False,
-                label="Suggest chat",
+                label="提示追问",
                 min_width=10,
                 scale=6,
                 elem_id="suggest-chat-checkbox",
@@ -112,7 +112,7 @@ class ConversationControl(BasePage):
             )
             self.cb_is_public = gr.Checkbox(
                 value=False,
-                label="Share this conversation",
+                label="分享此对话",
                 elem_id="is-public-checkbox",
                 container=False,
                 visible=not KH_DEMO_MODE and not KH_SSO_ENABLED,
@@ -146,7 +146,7 @@ class ConversationControl(BasePage):
                 )
             else:
                 self.btn_new = gr.Button(
-                    value="New chat",
+                    value="新对话",
                     min_width=120,
                     size="sm",
                     scale=1,
@@ -182,16 +182,16 @@ class ConversationControl(BasePage):
 
         with gr.Row(visible=False) as self._delete_confirm:
             self.btn_del_conf = gr.Button(
-                value="Delete",
+                value="删除",
                 variant="stop",
                 min_width=10,
             )
-            self.btn_del_cnl = gr.Button(value="Cancel", min_width=10)
+            self.btn_del_cnl = gr.Button(value="取消", min_width=10)
 
         with gr.Row():
             self.conversation_rn = gr.Text(
-                label="(Enter) to save",
-                placeholder="Conversation name",
+                label="按回车保存",
+                placeholder="对话名称",
                 container=True,
                 scale=5,
                 min_width=10,
@@ -276,7 +276,7 @@ class ConversationControl(BasePage):
     def delete_conv(self, conversation_id, user_id):
         """Delete the selected conversation"""
         if not conversation_id:
-            gr.Warning("No conversation selected.")
+            gr.Warning("请先选择对话。")
             return None, gr.update()
 
         if user_id is None:
@@ -442,7 +442,7 @@ class ConversationControl(BasePage):
             return gr.update(), ""
 
         if not conversation_id:
-            gr.Warning("No conversation selected.")
+            gr.Warning("请先选择对话。")
             return gr.update(), ""
 
         with Session(engine) as session:

@@ -12,34 +12,32 @@ class ReportIssue(BasePage):
         self.on_building_ui()
 
     def on_building_ui(self):
-        with gr.Accordion(label="Feedback", open=False, elem_id="report-accordion"):
+        with gr.Accordion(label="回答反馈", open=False, elem_id="report-accordion"):
             self.correctness = gr.Radio(
                 choices=[
-                    ("The answer is correct", "correct"),
-                    ("The answer is incorrect", "incorrect"),
+                    ("回答正确", "correct"),
+                    ("回答有误", "incorrect"),
                 ],
-                label="Correctness:",
+                label="回答是否准确？",
             )
             self.issues = gr.CheckboxGroup(
                 choices=[
-                    ("The answer is offensive", "offensive"),
-                    ("The evidence is incorrect", "wrong-evidence"),
+                    ("内容不当", "offensive"),
+                    ("引用与回答不符", "wrong-evidence"),
                 ],
-                label="Other issue:",
+                label="其他问题",
             )
             self.more_detail = gr.Textbox(
                 placeholder=(
-                    "More detail (e.g. how wrong is it, what is the "
-                    "correct answer, etc...)"
+                    "请说明哪里有误，或补充可供核对的资料。"
                 ),
                 container=False,
                 lines=3,
             )
             gr.Markdown(
-                "This will send the current chat and the user settings to "
-                "help with investigation"
+                "提交后将保存当前对话和用户设置，供排查问题使用。"
             )
-            self.report_btn = gr.Button("Report")
+            self.report_btn = gr.Button("提交反馈")
 
     def report(
         self,
@@ -83,4 +81,4 @@ class ReportIssue(BasePage):
             )
             session.add(issue)
             session.commit()
-        gr.Info("Thank you for your feedback")
+        gr.Info("感谢反馈，已保存。")

@@ -241,7 +241,7 @@ class ChatPage(BasePage):
 
                     index_ui.unrender()  # need to rerender later within Accordion
                     is_first_index = index_id == 0
-                    index_name = index.name
+                    index_name = "个人文档与财报" if index.name == "Financial Research Demo" else index.name
 
                     if KH_DEMO_MODE and is_first_index:
                         index_name = "Select from Paper Collection"
@@ -279,10 +279,12 @@ class ChatPage(BasePage):
 
                 if len(self._app.index_manager.indices) > 0:
                     quick_upload_label = (
-                        "快速上传" if not KH_DEMO_MODE else "Or input new paper URL"
+                        "补充文件或网页（可选）" if not KH_DEMO_MODE else "输入论文链接"
                     )
 
-                    with gr.Accordion(label=quick_upload_label) as _:
+                    if not KH_DEMO_MODE:
+                        gr.Markdown("对话自动保存。直接问「帮我分析宁德时代最新财报」，无需上传。自由问答请到「知识库与模型 → 模型设置」接入模型。")
+                    with gr.Accordion(label=quick_upload_label, open=False) as _:
                         self.quick_file_upload_status = gr.Markdown()
                         if not KH_DEMO_MODE:
                             self.quick_file_upload = File(
@@ -294,7 +296,7 @@ class ChatPage(BasePage):
                             )
                         self.quick_urls = gr.Textbox(
                             placeholder=(
-                                "Or paste URLs"
+                                "粘贴公开网页链接，每行一条"
                                 if not KH_DEMO_MODE
                                 else "Paste Arxiv URLs\n(https://arxiv.org/abs/xxx)"
                             ),
@@ -323,15 +325,15 @@ class ChatPage(BasePage):
                 with gr.Accordion(
                     label="问答设置",
                     elem_id="chat-settings-expand",
-                    open=False,
+                    open=True,
                     visible=not KH_DEMO_MODE,
                 ) as self.chat_settings:
                     with gr.Row(elem_id="quick-setting-labels"):
-                        gr.HTML("Reasoning method")
+                        gr.HTML("回答方式")
                         gr.HTML(
-                            "Model", visible=not KH_DEMO_MODE and not KH_SSO_ENABLED
+                            "回答模型", visible=not KH_DEMO_MODE and not KH_SSO_ENABLED
                         )
-                        gr.HTML("Language")
+                        gr.HTML("回答语言")
 
                     with gr.Row():
                         reasoning_setting = (
@@ -348,20 +350,21 @@ class ChatPage(BasePage):
                         ].settings["highlight_citation"]
 
                         self.reasoning_type = gr.Dropdown(
-                            choices=reasoning_setting.choices[:REASONING_LIMITS],
+                            label="回答方式", min_width=100, choices=[("标准问答", "simple") if choice == "simple" or (isinstance(choice,(tuple,list)) and choice[-1]=="simple") else choice for choice in reasoning_setting.choices[:REASONING_LIMITS]],
                             value=reasoning_setting.value,
                             container=False,
                             show_label=False,
                         )
                         self.model_type = gr.Dropdown(
-                            choices=model_setting.choices,
+                            label="回答模型", min_width=120, choices=model_setting.choices,
+                            interactive=True,
                             value=model_setting.value,
                             container=False,
                             show_label=False,
                             visible=not KH_DEMO_MODE and not KH_SSO_ENABLED,
                         )
                         self.language = gr.Dropdown(
-                            choices=language_setting.choices,
+                            label="回答语言", min_width=100, choices=language_setting.choices,
                             value=language_setting.value,
                             container=False,
                             show_label=False,
@@ -379,7 +382,7 @@ class ChatPage(BasePage):
                         if not config("USE_LOW_LLM_REQUESTS", default=False, cast=bool):
                             self.use_mindmap = gr.State(value=True)
                             self.use_mindmap_check = gr.Checkbox(
-                                label="Mindmap (on)",
+                                label="思维导图（开）",
                                 container=False,
                                 elem_id="use-mindmap-checkbox",
                                 value=True,
@@ -387,7 +390,7 @@ class ChatPage(BasePage):
                         else:
                             self.use_mindmap = gr.State(value=False)
                             self.use_mindmap_check = gr.Checkbox(
-                                label="Mindmap (off)",
+                                label="思维导图（关）",
                                 container=False,
                                 elem_id="use-mindmap-checkbox",
                                 value=False,
@@ -447,23 +450,26 @@ class ChatPage(BasePage):
             outputs=controls, show_progress="hidden",
         )
 
-    def bind_company_chat(self, button, watchlist, open_chat):
-        def resume(user, cik):
-            conversation_id = open_chat(user, cik)
+    def bind_company_chat(self, button, watchlist, open_chat, extra=()):
+        def resume(user, cik, *args):
+            conversation_id = open_chat(user, cik, *args)
             control = self.chat_control
             values = list(control.select_conv(conversation_id, user))
             values[1] = gr.update(
                 value=conversation_id, choices=control.load_chat_history(user)
             )
-            return (*values, gr.update(selected="chat-tab"), {})
+            return (*values, gr.skip(), {})
 
         button.click(
             resume,
-            inputs=[self._app.user_id, watchlist],
+            inputs=[self._app.user_id, watchlist, *extra],
             outputs=[*self.conversation_outputs(), self._app.tabs, self.chat_panel.text_input],
         ).success(
             self._json_to_plot, inputs=self.state_plot_panel, outputs=self.plot_panel
-        ).success(fn=None, js=chat_input_focus_js)
+        ).success(fn=None, js="""() => {
+            if (window.koOpenAssistant) window.koOpenAssistant();
+            else document.querySelector('#chat-tab-button')?.click();
+        }""")
 
     def on_register_events(self):
         # first index paper recommendation
@@ -858,7 +864,7 @@ class ChatPage(BasePage):
             outputs=[self._reasoning_type],
         )
         self.use_mindmap_check.change(
-            lambda x: (x, gr.update(label="Mindmap " + ("(on)" if x else "(off)"))),
+            lambda x: (x, gr.update(label="思维导图" + ("（开）" if x else "（关）"))),
             inputs=[self.use_mindmap_check],
             outputs=[self.use_mindmap, self.use_mindmap_check],
             show_progress="hidden",
@@ -1056,7 +1062,7 @@ class ChatPage(BasePage):
         if is_public and is_company_chat(convo_id):
             raise gr.Error("公司对话仅供本人查看。")
         if not convo_id:
-            gr.Warning("No conversation selected")
+            gr.Warning("请先选择对话。")
             return
 
         with Session(engine) as session:
@@ -1146,7 +1152,7 @@ class ChatPage(BasePage):
     ):
         """Update the data source"""
         if not convo_id:
-            gr.Warning("No conversation selected")
+            gr.Warning("请先选择对话。")
             return
 
         # A late stream must never overwrite another company's conversation.
@@ -1203,7 +1209,7 @@ class ChatPage(BasePage):
     def reasoning_changed(self, reasoning_type):
         if reasoning_type != DEFAULT_SETTING:
             # override app settings state (temporary)
-            gr.Info("Reasoning type changed to `{}`".format(reasoning_type))
+            gr.Info("已更新回答方式。")
         return reasoning_type
 
     def is_liked(self, convo_id, liked: gr.LikeData):
@@ -1380,9 +1386,24 @@ class ChatPage(BasePage):
         company_scope = None
         if is_company_chat(conversation_id):
             company_scope = self._app.research_page.chat_scope(user_id, conversation_id)
+        selected = company_scope is not None or self._has_selected_files(user_id, *selecteds)
+        if not selected and not KH_DEMO_MODE and not command_state and user_id and flowsettings.KH_ACCESS_MODE in ("local","multiuser"):
+            from ktem.research.brief import answer
+            from ktem.research.markets import Feeds
+
+            state = chat_state["app"]
+            previous = state.pop("brief_code", None)
+            if state.get("brief_id") != conversation_id or not chat_history:
+                previous = None
+            result = answer(display_input, Feeds(flowsettings.KH_USER_DATA_DIR / "market-cache"), previous)
+            if result:
+                text, refs, code = result
+                state.update(answer_conversation_id=conversation_id, brief_id=conversation_id, brief_code=code)
+                yield (chat_history + [(display_input, text)], refs, gr.update(visible=False), "", chat_state)
+                return
         llm_query = prepare_llm_query(
             display_input,
-            has_selected_files=company_scope is not None or self._has_selected_files(user_id, *selecteds),
+            has_selected_files=selected,
             default_question=DEFAULT_QUESTION,
         )
 
@@ -1482,6 +1503,9 @@ class ChatPage(BasePage):
 
         # check if this is a newly created conversation
         if len(chat_history) == 1:
+            prompt, response = chat_history[0]
+            if isinstance(response, str) and ("东方财富 · 财务数据" in response or "请指定一家 A 股公司" in response):
+                return gr.update(value=str(prompt)[:40]), True
             suggested_name = suggest_pipeline(chat_history).text
             suggested_name = strip_think_tag(suggested_name)
             suggested_name = suggested_name.replace('"', "").replace("'", "")[:40]

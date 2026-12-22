@@ -38,7 +38,7 @@ class ChatPanel(BasePage):
                 scale=20,
                 file_count="multiple",
                 placeholder=(
-                    "输入问题，例如：英伟达最近一季营收是多少？"
+                    "输入问题，例如：帮我看 300750 最近的财报"
                 ),
                 container=False,
                 show_label=False,
