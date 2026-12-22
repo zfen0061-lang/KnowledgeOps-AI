@@ -1,0 +1,147 @@
+{
+  "scope": "公告主题识别回归检查。事后选例，非独立预测评测。对照为常规报告标题，非公司无风险标签。间隔截至后续处罚或实施公告，非预测提前量。",
+  "rows": [
+    {
+      "group": "dev",
+      "issuer": "康美药业",
+      "as_of": "2018-12-29",
+      "topic": "关于收到中国证券监督管理委员会调查通知书的公告",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN201812281280436418_1.pdf",
+      "expected_notice": true,
+      "detected": true,
+      "reasons": [
+        {
+          "level": 3,
+          "name": "立案或调查披露，核对主体及后续",
+          "reason": "关于收到中国证券监督管理委员会调查通知书的公告",
+          "date": "2018-12-29",
+          "url": "https://pdf.dfcfw.com/pdf/H2_AN201812281280436418_1.pdf"
+        }
+      ],
+      "before_publication": [],
+      "followup_publication": "2020-05-15",
+      "followup_link": "https://static.cninfo.com.cn/finalpage/2020-05-15/1207813837.PDF",
+      "gap_calendar_days": 503
+    },
+    {
+      "group": "dev",
+      "issuer": "贵州茅台",
+      "as_of": "2019-03-29",
+      "topic": "2018年年度报告",
+      "url": "https://static.cninfo.com.cn/finalpage/2019-03-29/1205958206.PDF",
+      "expected_notice": false,
+      "detected": false,
+      "reasons": [],
+      "before_publication": [],
+      "followup_publication": null,
+      "followup_link": null,
+      "gap_calendar_days": null
+    },
+    {
+      "group": "check",
+      "issuer": "康得新",
+      "as_of": "2019-01-23",
+      "topic": "关于收到中国证券监督管理委员会调查通知书的公告",
+      "url": "https://disc.static.szse.cn/disc/disk01/finalpage/2019-01-23/6a2102a0-03a3-4465-b1de-b15ce15f6b6c.PDF",
+      "expected_notice": true,
+      "detected": true,
+      "reasons": [
+        {
+          "level": 3,
+          "name": "立案或调查披露，核对主体及后续",
+          "reason": "关于收到中国证券监督管理委员会调查通知书的公告",
+          "date": "2019-01-23",
+          "url": "https://disc.static.szse.cn/disc/disk01/finalpage/2019-01-23/6a2102a0-03a3-4465-b1de-b15ce15f6b6c.PDF"
+        }
+      ],
+      "before_publication": [],
+      "followup_publication": "2020-09-29",
+      "followup_link": "https://disc.static.szse.cn/download/disc/disk02/finalpage/2020-09-29/b54cceda-654c-4663-9f69-970e03cd0e86.PDF",
+      "gap_calendar_days": 615
+    },
+    {
+      "group": "check",
+      "issuer": "宜华生活",
+      "as_of": "2020-04-27",
+      "topic": "关于收到中国证券监督管理委员会调查通知书的公告",
+      "url": "https://epaper.cs.com.cn/zgzqb/html/2020-04/27/nw.D110000zgzqb_20200427_9-B026.htm",
+      "expected_notice": true,
+      "detected": true,
+      "reasons": [
+        {
+          "level": 3,
+          "name": "立案或调查披露，核对主体及后续",
+          "reason": "关于收到中国证券监督管理委员会调查通知书的公告",
+          "date": "2020-04-27",
+          "url": "https://epaper.cs.com.cn/zgzqb/html/2020-04/27/nw.D110000zgzqb_20200427_9-B026.htm"
+        }
+      ],
+      "before_publication": [],
+      "followup_publication": "2021-11-03",
+      "followup_link": "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/SBGG/2021/2021-11/2021-11-03/7638127.PDF",
+      "gap_calendar_days": 555
+    },
+    {
+      "group": "check",
+      "issuer": "高斯贝尔",
+      "as_of": "2025-02-22",
+      "topic": "关于公司股票交易可能被实施退市风险警示的第二次风险提示公告",
+      "url": "https://static.cninfo.com.cn/finalpage/2025-02-22/1222605229.PDF",
+      "expected_notice": true,
+      "detected": true,
+      "reasons": [
+        {
+          "level": 2,
+          "name": "风险提示或拟处理，尚待确认",
+          "reason": "关于公司股票交易可能被实施退市风险警示的第二次风险提示公告",
+          "date": "2025-02-22",
+          "url": "https://static.cninfo.com.cn/finalpage/2025-02-22/1222605229.PDF"
+        }
+      ],
+      "before_publication": [],
+      "followup_publication": "2025-04-25",
+      "followup_link": "https://static.cninfo.com.cn/finalpage/2025-04-25/1223287397.PDF",
+      "gap_calendar_days": 62
+    },
+    {
+      "group": "check",
+      "issuer": "招商银行",
+      "as_of": "2020-03-21",
+      "topic": "财务报表及审计报告",
+      "url": "https://static.cninfo.com.cn/finalpage/2020-03-21/1207390593.PDF",
+      "expected_notice": false,
+      "detected": false,
+      "reasons": [],
+      "before_publication": [],
+      "followup_publication": null,
+      "followup_link": null,
+      "gap_calendar_days": null
+    }
+  ],
+  "scores": {
+    "dev": {
+      "tp": 1,
+      "tn": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positive_rate": 0.0,
+      "miss_rate": 0.0,
+      "mean_followup_gap_days": 503
+    },
+    "check": {
+      "tp": 3,
+      "tn": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positive_rate": 0.0,
+      "miss_rate": 0.0,
+      "mean_followup_gap_days": 410.6666666666667
+    }
+  }
+}
