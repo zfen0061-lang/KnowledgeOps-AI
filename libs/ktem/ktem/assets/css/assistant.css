@@ -1,0 +1,198 @@
+#ko-ask[hidden],
+#ko-tools {
+  display: none !important;
+}
+#ko-ask {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 80;
+  background: #c12135;
+  color: white;
+  border-radius: 28px;
+  padding: 13px 21px;
+  font: 600 15px system-ui;
+  box-shadow: 0 5px 18px #0b443b38;
+  cursor: pointer;
+}
+#ko-navigation {
+  --ko-side: min(390px, 38vw);
+}
+#ko-navigation.ko-docked:has(.ko-large) {
+  --ko-side: min(560px, 48vw);
+}
+#ko-navigation.ko-docked {
+  width: calc(100% - var(--ko-side) - 14px) !important;
+  flex: none !important;
+}
+#chat-tab[data-assistant] {
+  display: flex !important;
+  flex-direction: column;
+  gap: 0 !important;
+  position: fixed !important;
+  z-index: 90;
+  right: 10px;
+  top: 10px;
+  width: var(--ko-side) !important;
+  height: calc(100dvh - 20px);
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: var(--body-text-color);
+  background: var(--background-fill-primary);
+  box-shadow:
+    0 10px 42px #162e4030,
+    0 0 0 1px #63847c38;
+  border-radius: 18px !important;
+}
+#chat-tab[data-assistant="float"] {
+  left: var(--ko-x);
+  top: var(--ko-y);
+  width: min(var(--ko-w), 96vw) !important;
+  height: min(var(--ko-h), 95dvh);
+}
+#ko-resize {
+  display: none;
+}
+#chat-tab[data-assistant="float"]:not(.ko-large) #ko-resize {
+  display: block;
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  width: 21px;
+  height: 21px;
+  z-index: 10;
+  touch-action: none;
+  cursor: nesw-resize;
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 3px,
+    #c12135 3px 5px
+  );
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+#chat-tab[data-assistant="float"].ko-large {
+  width: min(650px, 92vw) !important;
+  height: 90dvh;
+}
+#chat-tab[data-assistant] #ko-tools {
+  display: flex !important;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  background: #105e58;
+  color: white;
+  padding: 10px 9px 10px 16px;
+}
+#ko-grip {
+  min-width: 0;
+  flex: 1;
+  touch-action: none;
+  cursor: move;
+  user-select: none;
+}
+#ko-grip strong {
+  font: 600 15px system-ui;
+  color: white;
+}
+#ko-grip span {
+  display: block;
+  font-size: 12px;
+  color: #cfebe6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ko-tools button {
+  border-radius: 9px;
+  background: #ffffff19;
+  color: white;
+  font-size: 12px;
+  padding: 8px;
+  cursor: pointer;
+}
+#ko-tools button:hover {
+  background: #ffffff38;
+}
+#chat-tab[data-assistant]
+  :is(
+    #conv-settings-panel,
+    #chat-info-panel,
+    #chat-settings-expand,
+    #chat-expand-button,
+    #info-expand-button
+  ) {
+  display: none !important;
+}
+#chat-tab[data-assistant] :has(#chat-area) {
+  display: contents !important;
+}
+#chat-tab[data-assistant] #chat-area {
+  flex: 1 1 0 !important;
+  padding: 10px;
+  height: auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 0;
+  display: flex !important;
+  flex-flow: column nowrap !important;
+  overflow: auto;
+}
+#chat-tab[data-assistant] #chat-area > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+#chat-tab[data-assistant] #chat-area > :has(#chat-input) {
+  flex: none !important;
+}
+#chat-tab[data-assistant] #chat-input {
+  min-width: 0 !important;
+}
+#chat-tab[data-assistant] #chat-input textarea {
+  max-height: min(160px, 18dvh) !important;
+  overflow-y: auto !important;
+}
+#research-tab button.ko-attach {
+  background: #c1213514;
+  color: var(--body-text-color);
+  border: 1px solid #bd203455;
+  border-radius: 10px;
+  padding: 7px 12px;
+  margin: 6px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+#chat-tab[data-assistant] #main-chat-bot {
+  height: 0 !important;
+  min-height: 80px;
+  flex: 1 1 auto !important;
+}
+#chat-tab[data-assistant="sheet"] {
+  top: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100% !important;
+  height: var(--ko-sheet);
+  border-radius: 18px 18px 0 0 !important;
+  padding-bottom: env(safe-area-inset-bottom) !important;
+}
+#chat-tab[data-assistant="sheet"].ko-large {
+  height: 94dvh;
+}
+#chat-tab[data-assistant="sheet"] [data-act="mode"] {
+  display: none;
+}
+#chat-tab[data-assistant="sheet"] #ko-grip {
+  cursor: ns-resize;
+}
+#chat-tab[data-assistant="sheet"] #ko-grip:before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 3px;
+  background: #9fcfc7;
+  border-radius: 4px;
+  margin-bottom: 4px;
+}
